@@ -1,0 +1,166 @@
+:root {
+  color-scheme: dark;
+  --ink: #15101f;
+  --panel: #241a35;
+  --violet: #58467a;
+  --pale: #f4eef8;
+  --glow: #ffd45c;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: #000;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at center, #1b1430 0%, #07050c 75%);
+}
+
+#game {
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  background: #000;
+  outline: none;
+}
+
+noscript {
+  color: var(--pale);
+  font: 16px/1.4 system-ui, sans-serif;
+  padding: 2rem;
+}
+
+/* ---- Touch controls ---- */
+.tc {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+.tc[hidden] {
+  display: none;
+}
+.tc-zone {
+  position: absolute;
+  left: 0;
+  top: 22%;
+  bottom: 0;
+  width: 46%;
+  pointer-events: auto;
+  touch-action: none;
+}
+.tc-stick {
+  position: fixed;
+  width: 104px;
+  height: 104px;
+  margin: -52px 0 0 -52px;
+  border-radius: 50%;
+  border: 3px solid rgba(244, 238, 248, 0.35);
+  background: rgba(21, 16, 31, 0.35);
+  pointer-events: none;
+}
+.tc-stick[hidden] {
+  display: none;
+}
+.tc-thumb {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  background: rgba(244, 238, 248, 0.55);
+  border: 3px solid rgba(21, 16, 31, 0.6);
+}
+.tc-btn {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 3px solid rgba(244, 238, 248, 0.5);
+  background: rgba(36, 26, 53, 0.55);
+  color: var(--pale);
+  font: 700 22px/1 ui-monospace, 'Courier New', monospace;
+  padding: 0;
+  min-width: 56px;
+  min-height: 56px;
+}
+.tc-btn.down {
+  background: rgba(255, 212, 92, 0.6);
+  color: var(--ink);
+  transform: scale(0.94);
+}
+/* Right-hand cluster, thumb friendly. */
+.tc-a {
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(28px, env(safe-area-inset-bottom));
+  width: 84px;
+  height: 84px;
+  font-size: 30px;
+}
+.tc-b {
+  right: calc(max(18px, env(safe-area-inset-right)) + 94px);
+  bottom: calc(max(28px, env(safe-area-inset-bottom)) + 6px);
+  width: 66px;
+  height: 66px;
+}
+.tc-g {
+  right: calc(max(18px, env(safe-area-inset-right)) + 96px);
+  bottom: calc(max(28px, env(safe-area-inset-bottom)) + 84px);
+  width: 56px;
+  height: 56px;
+}
+.tc-s {
+  right: calc(max(18px, env(safe-area-inset-right)) + 14px);
+  bottom: calc(max(28px, env(safe-area-inset-bottom)) + 100px);
+  width: 56px;
+  height: 56px;
+}
+.tc-c {
+  right: calc(max(18px, env(safe-area-inset-right)) + 160px);
+  bottom: calc(max(28px, env(safe-area-inset-bottom)) + 44px);
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  min-height: 48px;
+}
+/* Small top-row buttons. */
+.tc-prev,
+.tc-next,
+.tc-menu {
+  top: max(10px, env(safe-area-inset-top));
+  width: 52px;
+  height: 40px;
+  min-height: 40px;
+  border-radius: 12px;
+  font-size: 18px;
+}
+.tc-menu {
+  right: max(12px, env(safe-area-inset-right));
+}
+.tc-prev {
+  right: calc(max(12px, env(safe-area-inset-right)) + 124px);
+}
+.tc-next {
+  right: calc(max(12px, env(safe-area-inset-right)) + 62px);
+}

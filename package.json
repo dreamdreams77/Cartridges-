@@ -1,0 +1,25 @@
+{
+  "name": "cartridge-zero",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CARTRIDGE ZERO: The Lost Game That Never Existed. A retro-inspired action RPG for the browser.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "shot": "node tools/shot.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

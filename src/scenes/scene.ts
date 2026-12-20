@@ -1,0 +1,54 @@
+import type { InputFrame } from '../input/actions';
+import type { Gfx } from '../render/gfx';
+import type { Game } from '../game';
+
+export interface Scene {
+  /** If true, the scene below is drawn first (menus over the world). */
+  readonly transparent?: boolean;
+  enter?(game: Game): void;
+  exit?(game: Game): void;
+  /** Called once per fixed simulation step, only for the top scene. */
+  update(game: Game, input: InputFrame): void;
+  render(game: Game, g: Gfx): void;
+}
+
+export class SceneStack {
+  private stack: Scene[] = [];
+
+  constructor(private readonly game: Game) {}
+
+  get top(): Scene | undefined {
+    return this.stack[this.stack.length - 1];
+  }
+
+  get size(): number {
+    return this.stack.length;
+  }
+
+  push(s: Scene): void {
+    this.stack.push(s);
+    s.enter?.(this.game);
+  }
+
+  pop(): Scene | undefined {
+    const s = this.stack.pop();
+    s?.exit?.(this.game);
+    return s;
+  }
+
+  replace(s: Scene): void {
+    while (this.stack.length) this.pop();
+    this.push(s);
+  }
+
+  update(input: InputFrame): void {
+    this.top?.update(this.game, input);
+  }
+
+  render(g: Gfx): void {
+    // Draw from the lowest scene that must be visible up to the top.
+    let start = this.stack.length - 1;
+    while (start > 0 && this.stack[start]?.transparent) start--;
+    for (let i = Math.max(0, start); i < this.stack.length; i++) (this.stack[i] as Scene).render(this.game, g);
+  }
+}
