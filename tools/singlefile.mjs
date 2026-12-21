@@ -19,6 +19,8 @@ const out = join(root, 'dist-single');
 const embed = process.argv.includes('--embed');
 
 let html = readFileSync(join(dist, 'index.html'), 'utf8');
+// The icons and manifest are separate files, which a single page does not have.
+html = html.replace(/<link rel="(?:manifest|icon|apple-touch-icon)"[^>]*>\s*/g, '');
 
 const scripts = [];
 html = html.replace(/<script type="module" crossorigin src="\.\/([^"]+)"><\/script>\s*/g, (_, file) => {

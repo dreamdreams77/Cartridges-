@@ -101,6 +101,9 @@ export const ROOTBOUND_LIBRARY: MapDef = {
     { type: 'seedspitter', x: 250, y: 270, room: 'stacks' },
     { type: 'mossling', x: 190, y: 226, room: 'stacks' },
     { type: 'mossling', x: 270, y: 180, room: 'stacks' },
+    { type: 'bramble_guard', x: 224, y: 246, room: 'stacks' },
+    { type: 'seedspitter', x: 140, y: 150, room: 'stacks' },
+    { type: 'seedspitter', x: 318, y: 270, room: 'stacks' },
   ],
   pickups: [{ id: 'nf3', x: 116, y: 272, item: 'name_fragment' }],
   spawns: [

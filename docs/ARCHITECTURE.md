@@ -25,16 +25,16 @@ keyboard / touch / gamepad
 | `src/core` | types, seeded RNG, event bus, fixed-step loop | no |
 | `src/input` | actions, bindings, input manager, stick maths, keyboard and touch adapters | adapters only |
 | `src/world` | tile maps, collision, camera, interactions, NPCs, transitions | no |
-| `src/combat` | frame-data attacks, hit resolution, status effects, enemy AI, bosses (Part 2) | no |
-| `src/rpg` | stats, party, equipment, items, crafting, quests, chips (Part 2 and 3) | no |
+| `src/combat` | frame-based attacks, hit resolution, status effects and combos, enemy AI, the boss, party and progression | no |
+| `src/audio` | synthesized music (notation as data), sound effect table, Web Audio engine | engine only |
 | `src/content` | typed data: maps, NPCs, dialogue, enemies, items, quests | no |
 | `src/save` | versioned slots, migration, backup, export/import | storage adapter only |
 | `src/render` | screen scaler, Gfx, font, pixel image handling | yes |
 | `src/art` | authored pixel data: palette, sprites, tiles, font glyphs | no (data) |
-| `src/ui` | dialogue box, HUD, menus | yes |
-| `src/scenes` | boot, title, world, menus: glue between input, simulation and rendering | yes |
+| `src/ui` | dialogue box, HUD | yes |
+| `src/scenes` | boot, title, world, pause menu, ending: glue between input, simulation and rendering | yes |
 | `tests` | unit tests, run in Node | n/a |
-| `tools` | screenshot and validation scripts | n/a |
+| `tools` | screenshot tours, map checker, art previews, icon generator | n/a |
 
 ## Data first
 
@@ -52,6 +52,18 @@ Versioned JSON, three slots, checksum, write to a temp key then commit, previous
 
 320x180 back buffer. `computeLayout` picks a whole-number scale when it wastes under 12 percent of the window, otherwise fills. Output uses `imageSmoothingEnabled = false`. Touch controls are a DOM overlay, so they get real multi-touch and large hit targets.
 
+## Sound
+
+Music and effects are generated with Web Audio: oscillators, shaped noise and a feedback echo. Tracks are looping patterns in a small text notation (`src/audio/music.ts`), effects are short lists of tones (`src/audio/sfx.ts`). Nothing in the simulation calls the audio engine; scenes translate combat events into sounds. The engine does nothing until the first key press or tap, because browsers require that.
+
+## Combat
+
+Frame-based and deterministic. A fight is a state machine per hero (idle, attack steps, dodge, guard, hurt), enemies are small state machines with telegraphed attacks, and everything advances once per 60 Hz tick from an `InputFrame` and the seeded `Rng`. The Forgotten Stag has three phases keyed on remaining health. Tests cover the combo timings, i-frames, parry window, status combos, party rules and the boss phases.
+
+## Map checking
+
+`tools/mapcheck.ts` loads every map into a real `World`, opens every door, flood-fills the walkable area on a 4 px grid from the first spawn, and reports any spawn, enemy, chest, lamp, pickup, sign, exit or trigger that is inside something solid or cannot be reached, plus references to missing dialogue, props, maps and people. A test runs it on every build.
+
 ## Third-party code
 
-Three MIT-licensed projects owned by the repository's author are used as tools: webgl-crt-shader (optional CRT display filter), pixel-vfx-codex (baked effect sprite sheets) and Image-to-Pixel (palette and dither tooling). Their notices live in `THIRD_PARTY_NOTICES.md` once code or output from them ships.
+No third-party code or art ships in the game, and the game has no runtime dependencies. Three MIT-licensed projects by the repository's author (webgl-crt-shader, pixel-vfx-codex, Image-to-Pixel) were studied as possible tools; none is integrated yet. See `THIRD_PARTY_NOTICES.md`.
