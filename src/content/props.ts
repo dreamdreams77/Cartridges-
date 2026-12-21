@@ -1,0 +1,73 @@
+import type { PropDef } from '../world/types';
+
+/**
+ * Everything that stands in a world. `solid` rectangles are relative to the
+ * prop's top-left, and cover only what the player should bump into: the trunk
+ * of a tree, not its leaves, so you can walk behind a canopy.
+ */
+export const PROPS: Record<string, PropDef> = {
+  tree: {
+    art: 'tree', w: 24, h: 32,
+    solid: [{ x: 8, y: 25, w: 8, h: 5 }],
+    shadow: 'l', shadowAt: { x: -4, y: 24 },
+  },
+  darkTree: {
+    art: 'tree', w: 24, h: 32,
+    solid: [{ x: 8, y: 25, w: 8, h: 5 }],
+    shadow: 'l', shadowAt: { x: -4, y: 24 },
+    swap: { '#7bd36a': '#46a35a', '#46a35a': '#2d7050', '#2d7050': '#1c4a47', '#1c4a47': '#12303a' },
+  },
+  bush: { art: 'bush', w: 16, h: 12, solid: [{ x: 1, y: 5, w: 14, h: 6 }], shadow: 's', shadowAt: { x: 0, y: 7 } },
+  rock: { art: 'rock', w: 16, h: 12, solid: [{ x: 1, y: 5, w: 14, h: 6 }], shadow: 's', shadowAt: { x: 0, y: 7 } },
+  stump: { art: 'stump', w: 16, h: 12, solid: [{ x: 2, y: 5, w: 12, h: 6 }], shadow: 's', shadowAt: { x: 0, y: 7 } },
+  mushrooms: { art: 'mushrooms', w: 16, h: 10, layer: 'floor' },
+  flowerPatch: { art: 'flowerPatch', w: 16, h: 8, layer: 'floor' },
+  ruin: { art: 'ruin', w: 16, h: 32, solid: [{ x: 1, y: 22, w: 14, h: 8 }], shadow: 's', shadowAt: { x: 0, y: 25 } },
+  sign: { art: 'sign', w: 16, h: 20, solid: [{ x: 5, y: 14, w: 6, h: 4 }], shadow: 's', shadowAt: { x: 0, y: 14 } },
+  fenceH: { art: 'fenceH', w: 16, h: 14, solid: [{ x: 0, y: 8, w: 16, h: 5 }] },
+  lamp: {
+    art: 'lamp', w: 16, h: 32,
+    solid: [{ x: 6, y: 28, w: 4, h: 3 }],
+    light: { x: 8, y: 6, r: 38, color: '#ffd45c' },
+  },
+  house: {
+    art: 'house', w: 48, h: 48,
+    solid: [{ x: 0, y: 14, w: 48, h: 34 }],
+    shadow: 'xl', shadowAt: { x: 0, y: 38 },
+  },
+  voidHouse: {
+    art: 'voidHouse', w: 48, h: 48,
+    solid: [{ x: 0, y: 14, w: 48, h: 34 }],
+    light: { x: 24, y: 30, r: 40, color: '#b070ff' },
+  },
+  fountain: {
+    art: 'fountain', w: 32, h: 32,
+    solid: [{ x: 1, y: 14, w: 30, h: 14 }],
+    shadow: 'l', shadowAt: { x: 0, y: 22 },
+  },
+  gate: {
+    art: 'gate', w: 48, h: 32,
+    solid: [{ x: 0, y: 20, w: 12, h: 11 }, { x: 36, y: 20, w: 12, h: 11 }],
+  },
+  deskCrt: {
+    art: 'deskCrt', w: 48, h: 32,
+    solid: [{ x: 0, y: 16, w: 48, h: 14 }],
+    light: { x: 24, y: 14, r: 44, color: '#5fd4d0' },
+  },
+  shelf: { art: 'shelf', w: 32, h: 32, solid: [{ x: 0, y: 12, w: 32, h: 18 }] },
+  boxes: { art: 'boxes', w: 16, h: 24, solid: [{ x: 0, y: 12, w: 16, h: 11 }] },
+  plant: { art: 'plant', w: 16, h: 24, solid: [{ x: 3, y: 16, w: 10, h: 6 }] },
+  rug: { art: 'rug', w: 48, h: 32, layer: 'floor' },
+  studioWindow: { art: 'studioWindow', w: 32, h: 24, layer: 'floor' },
+  poster: { art: 'poster', w: 16, h: 24, layer: 'floor' },
+  arcade: {
+    art: 'arcade', w: 16, h: 32,
+    solid: [{ x: 0, y: 16, w: 16, h: 15 }],
+    light: { x: 8, y: 12, r: 30, color: '#ff6fb5' },
+  },
+  consoleTv: {
+    art: 'consoleTv', w: 32, h: 28,
+    solid: [{ x: 0, y: 12, w: 32, h: 15 }],
+    light: { x: 16, y: 12, r: 40, color: '#5fd4d0' },
+  },
+};
