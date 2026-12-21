@@ -216,3 +216,25 @@ describe('inputs', () => {
     expect(bits.size).toBe(ACTIONS.length);
   });
 });
+
+describe('build info', () => {
+  it('is injected at build time and says something true', async () => {
+    const { buildInfo } = await import('../src/dev/build');
+    const b = buildInfo();
+    expect(b.commit.length).toBeGreaterThan(0);
+    expect(b.sourceLines).toBeGreaterThan(5000);
+    expect(b.sourceFiles).toBeGreaterThan(30);
+    expect(b.testLines).toBeGreaterThan(1000);
+    // The game really has no runtime dependencies: package.json lists none.
+    expect(b.runtimeDependencies).toBe(0);
+  });
+
+  it('the desk in the Developer\'s Room shows it, in plain words', async () => {
+    const { buildLines, buildInfo } = await import('../src/dev/build');
+    const desk = C.dialogues['dev_desk']!;
+    const text = desk.lines.map((l) => l.text).join('\n');
+    expect(text).toContain(buildInfo().commit);
+    expect(text).toContain('cz.help()');
+    expect(buildLines({ ...buildInfo(), runtimeDependencies: 2 }).join(' ')).toContain('2 runtime dependencies');
+  });
+});

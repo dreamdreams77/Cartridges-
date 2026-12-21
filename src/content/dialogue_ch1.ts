@@ -1,5 +1,6 @@
 import type { DialogueDef } from '../world/types';
 import { dedicationLines } from './gift';
+import { buildLines } from '../dev/build';
 
 /**
  * Chapter 1 conversations: the new people, the quest hand-ins, the library,
@@ -288,6 +289,8 @@ const list: DialogueDef[] = [
       { text: 'A desk with a lit monitor. A note on it, in no particular handwriting:' },
       { text: 'This was made quickly, by hand, as a present. Every tile, every enemy, every line of the Stag.' },
       { text: 'If something is wrong, it is a bug and not the plan. The plan was always to make you smile.' },
+      { text: 'Below the note, a build log is still scrolling:' },
+      ...buildLines().map((text) => ({ text })),
     ],
   },
   { id: 'dev_dedication', lines: dedicationLines().filter((l) => l !== '').map((text) => ({ text })) },
