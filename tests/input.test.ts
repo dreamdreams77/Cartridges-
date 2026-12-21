@@ -113,3 +113,18 @@ describe('key bindings', () => {
     expect(loadBindings(undefined)).toEqual(DEFAULT_KEY_BINDINGS);
   });
 });
+
+describe('stick as direction buttons', () => {
+  it('a pushed stick presses a direction once, like a key', () => {
+    const m = new InputManager();
+    m.setStick(0, 0.9);
+    const a = m.snapshot();
+    expect(isPressed(a, 'down')).toBe(true);
+    expect(a.move.y).toBeCloseTo(0.9);
+    const b = m.snapshot();
+    expect(isPressed(b, 'down')).toBe(false);
+    expect(isHeld(b, 'down')).toBe(true);
+    m.setStick(0.2, 0.2);
+    expect(isHeld(m.snapshot(), 'down')).toBe(false);
+  });
+});

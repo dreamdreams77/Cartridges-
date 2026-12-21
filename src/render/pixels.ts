@@ -143,3 +143,98 @@ export function colorsUsed(img: PixelImage): Set<string> {
   }
   return set;
 }
+
+export function flipV(img: PixelImage): PixelImage {
+  const out = new Uint8ClampedArray(img.data.length);
+  for (let y = 0; y < img.h; y++) {
+    const s = y * img.w * 4;
+    const d = (img.h - 1 - y) * img.w * 4;
+    out.set(img.data.subarray(s, s + img.w * 4), d);
+  }
+  return { w: img.w, h: img.h, data: out };
+}
+
+/** Swap x and y (reflect over the diagonal). Turns a top edge into a left edge. */
+export function transpose(img: PixelImage): PixelImage {
+  const out = new Uint8ClampedArray(img.data.length);
+  for (let y = 0; y < img.h; y++) {
+    for (let x = 0; x < img.w; x++) {
+      const s = (y * img.w + x) * 4;
+      const d = (x * img.h + y) * 4;
+      for (let k = 0; k < 4; k++) out[d + k] = img.data[s + k] as number;
+    }
+  }
+  return { w: img.h, h: img.w, data: out };
+}
+
+/**
+ * Move the pixels in columns [x0, x1] by (dx, dy). Everything else stays put.
+ * Used to turn an authored standing pose into walking poses.
+ */
+export function shiftColumns(img: PixelImage, x0: number, x1: number, dx: number, dy: number): PixelImage {
+  const out = new Uint8ClampedArray(img.data);
+  // clear the region
+  for (let y = 0; y < img.h; y++) for (let x = x0; x <= x1; x++) out.fill(0, (y * img.w + x) * 4, (y * img.w + x) * 4 + 4);
+  for (let y = 0; y < img.h; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const s = (y * img.w + x) * 4;
+      if ((img.data[s + 3] as number) === 0) continue;
+      const tx = x + dx;
+      const ty = y + dy;
+      if (tx < 0 || ty < 0 || tx >= img.w || ty >= img.h) continue;
+      const d = (ty * img.w + tx) * 4;
+      for (let k = 0; k < 4; k++) out[d + k] = img.data[s + k] as number;
+    }
+  }
+  return { w: img.w, h: img.h, data: out };
+}
+
+/** Alpha mask: which pixels are opaque. */
+export function isOpaque(img: PixelImage, x: number, y: number): boolean {
+  return x >= 0 && y >= 0 && x < img.w && y < img.h && (img.data[(y * img.w + x) * 4 + 3] as number) > 0;
+}
+
+/**
+ * Run-length row builder for big flat sprites. Tokens are separated by spaces:
+ *   "k1 R44 k1"       one k, forty four R, one k
+ *   "=RrRr"           literal characters
+ *   ".8"              eight transparent pixels
+ * Throws if the row is not exactly `width` wide, so miscounts surface at once.
+ */
+export function rl(spec: string, width: number): string {
+  let out = '';
+  for (const tok of spec.trim().split(/\s+/)) {
+    if (tok.startsWith('=')) out += tok.slice(1);
+    else {
+      const ch = tok[0] as string;
+      const n = parseInt(tok.slice(1), 10);
+      if (!Number.isFinite(n) || n < 0) throw new Error(`rl: bad token "${tok}" in "${spec}"`);
+      out += ch.repeat(n);
+    }
+  }
+  if (out.length !== width) throw new Error(`rl: row is ${out.length} wide, expected ${width}: "${spec}"`);
+  return out;
+}
+
+/** Centre each row in `width` using transparent padding. Row lengths must have the same parity as width. */
+export function ctr(width: number, rows: readonly string[]): string[] {
+  return rows.map((r, i) => {
+    const gap = width - r.length;
+    if (gap < 0 || gap % 2 !== 0) throw new Error(`ctr: row ${i} "${r}" (${r.length}) cannot centre in ${width}`);
+    const pad = '.'.repeat(gap / 2);
+    return pad + r + pad;
+  });
+}
+
+/** Every opaque pixel painted one colour: the white flash when something is hit. */
+export function silhouette(img: PixelImage, color: string): PixelImage {
+  const [r, g, b] = hexToRgba(color);
+  const out = new Uint8ClampedArray(img.data);
+  for (let i = 0; i < out.length; i += 4) {
+    if (out[i + 3] === 0) continue;
+    out[i] = r;
+    out[i + 1] = g;
+    out[i + 2] = b;
+  }
+  return { w: img.w, h: img.h, data: out };
+}

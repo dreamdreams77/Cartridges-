@@ -89,6 +89,36 @@ export class Gfx {
     this.text(str, cx - this.font.width(str) / 2, y, color, shadow);
   }
 
+  private scratch?: HTMLCanvasElement;
+
+  /**
+   * Text blown up by a whole number with a 1px (pre-scale) outline, for titles.
+   * Drawn small and scaled with nearest neighbour, so the pixels stay chunky.
+   */
+  textScaled(str: string, x: number, y: number, scale: number, color = '#f4eef8', outline = '#15101f'): void {
+    const w = this.font.width(str) + 2;
+    const h = this.font.height + 2;
+    let c = this.scratch;
+    if (!c) c = this.scratch = document.createElement('canvas');
+    if (c.width < w || c.height < h) {
+      c.width = Math.max(c.width, w);
+      c.height = Math.max(c.height, h);
+    }
+    const sctx = c.getContext('2d') as CanvasRenderingContext2D;
+    sctx.clearRect(0, 0, c.width, c.height);
+    for (const [ox, oy] of [[0, 0], [1, 0], [2, 0], [0, 1], [2, 1], [0, 2], [1, 2], [2, 2]] as const) {
+      this.font.draw(sctx, str, ox, oy, outline);
+    }
+    this.font.draw(sctx, str, 1, 1, color);
+    this.ctx.imageSmoothingEnabled = false;
+    this.ctx.drawImage(c, 0, 0, w, h, Math.round(x), Math.round(y), w * scale, h * scale);
+  }
+
+  textScaledCentered(str: string, cx: number, y: number, scale: number, color?: string, outline?: string): void {
+    const w = (this.font.width(str) + 2) * scale;
+    this.textScaled(str, cx - w / 2, y, scale, color, outline);
+  }
+
   /** Draw a 9-patch style frame: 1px ink border, 1px highlight, panel fill. */
   panel(x: number, y: number, w: number, h: number, fill = '#241a35', border = '#f4eef8'): void {
     this.rect(x + 1, y, w - 2, h, '#15101f');
@@ -96,6 +126,16 @@ export class Gfx {
     this.rect(x + 1, y + 1, w - 2, h - 2, border);
     this.rect(x + 2, y + 2, w - 4, h - 4, fill);
     this.rect(x + 2, y + 2, w - 4, 1, '#3a2d52');
+  }
+
+  /** Colour wash over a rectangle in screen space. */
+  overlayRect(x: number, y: number, w: number, h: number, color: string, alpha: number): void {
+    const ctx = this.ctx;
+    const prev = ctx.globalAlpha;
+    ctx.globalAlpha = Math.min(1, alpha);
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.round(x), Math.round(y), w, h);
+    ctx.globalAlpha = prev;
   }
 
   /** Full-screen colour wash for fades and flashes. */

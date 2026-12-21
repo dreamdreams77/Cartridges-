@@ -6,3 +6,4 @@ coverage/
 .vite/
 # Local scratch output from tools/shot.mjs
 /shots/
+dist-single/
