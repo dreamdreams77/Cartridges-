@@ -176,6 +176,8 @@ export class Combat {
   pickups: Pickup[] = [];
   fx: Fx[] = [];
   meter = 0;
+  /** Debug only, never saved: the party takes no damage. Set from the developer console. */
+  god = false;
   /** Frames the whole simulation is frozen for after a hit, to make it feel solid. */
   hitstop = 0;
   /** Screen shake strength, decays on its own. */
@@ -686,7 +688,7 @@ export class Combat {
   hurtPlayer(from: Vec, dmg: number, kb: number, opts: { breaksGuard?: boolean; attacker?: Enemy } = {}): boolean {
     const f = this.fight;
     const p = this.host.player;
-    if (f.invuln > 0 || f.state === 'down' || this.host.safe) return false;
+    if (this.god || f.invuln > 0 || f.state === 'down' || this.host.safe) return false;
     const dir = norm(p.x - from.x, p.y - from.y);
 
     if (f.state === 'guard' && !opts.breaksGuard) {

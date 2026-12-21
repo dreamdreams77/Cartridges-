@@ -142,7 +142,7 @@ export class World implements CombatHost {
     this.combat = new Combat(this, this.party);
     this.combat.events.on('event', (e) => {
       if (e.type === 'gameOver') this.onGameOver();
-      else if (e.type === 'levelUp') this.toast(`Level ${e.level}! Everyone feels a little braver.`);
+      // Level ups from fighting get a banner in the scene; quest rewards toast below.
       else if (e.type === 'pickup' && e.item !== 'heart') this.toast(`Got ${ITEMS[e.item]?.name ?? e.item}`);
       else if (e.type === 'combo') this.toast(e.name);
     });

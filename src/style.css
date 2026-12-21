@@ -33,6 +33,23 @@ body {
   background: radial-gradient(ellipse at center, #1b1430 0%, #07050c 75%);
 }
 
+#game,
+#crt {
+  grid-area: 1 / 1;
+}
+
+/* The optional CRT filter sits exactly over the game canvas and never takes input. */
+#crt {
+  display: block;
+  pointer-events: none;
+  image-rendering: pixelated;
+  background: #000;
+}
+
+#crt[hidden] {
+  display: none;
+}
+
 #game {
   display: block;
   image-rendering: pixelated;

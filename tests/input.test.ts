@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { InputManager } from '../src/input/manager';
 import { isHeld, isPressed, isReleased, makeFrame } from '../src/input/actions';
 import { stickVector } from '../src/input/stick';
+import { GamepadPoller, readPad, type PadState } from '../src/input/gamepad';
 import { DEFAULT_KEY_BINDINGS, loadBindings } from '../src/input/bindings';
 
 describe('InputManager', () => {
@@ -126,5 +127,71 @@ describe('stick as direction buttons', () => {
     expect(isHeld(b, 'down')).toBe(true);
     m.setStick(0.2, 0.2);
     expect(isHeld(m.snapshot(), 'down')).toBe(false);
+  });
+});
+
+describe('gamepad', () => {
+  const buttons = (down: number[]) => Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i), value: down.includes(i) ? 1 : 0 }));
+
+  it('maps face buttons the way the touch buttons work', () => {
+    const r = readPad({ buttons: buttons([0]), axes: [0, 0] });
+    expect([...r.held].sort()).toEqual(['attack', 'confirm']);
+    expect([...readPad({ buttons: buttons([1]), axes: [0, 0] }).held].sort()).toEqual(['cancel', 'dodge']);
+    expect([...readPad({ buttons: buttons([2, 3, 9]), axes: [0, 0] }).held].sort()).toEqual(['chip', 'guard', 'menu']);
+  });
+
+  it('either trigger is the special, and the bumpers swap heroes', () => {
+    expect([...readPad({ buttons: buttons([6]), axes: [] }).held]).toEqual(['special']);
+    expect([...readPad({ buttons: buttons([7]), axes: [] }).held]).toEqual(['special']);
+    expect([...readPad({ buttons: buttons([4, 5]), axes: [] }).held].sort()).toEqual(['next', 'prev']);
+  });
+
+  it('the d-pad gives directions and an analog trigger counts once pressed far enough', () => {
+    expect([...readPad({ buttons: buttons([12, 15]), axes: [] }).held].sort()).toEqual(['right', 'up']);
+    const half = Array.from({ length: 17 }, () => ({ pressed: false, value: 0.3 }));
+    expect(readPad({ buttons: half, axes: [] }).held.size).toBe(0);
+    half[7] = { pressed: false, value: 0.9 };
+    expect(readPad({ buttons: half, axes: [] }).held.has('special')).toBe(true);
+  });
+
+  it('ignores stick drift inside the dead zone and passes a firm push through', () => {
+    expect(readPad({ buttons: [], axes: [0.1, -0.12] }).stick).toEqual({ x: 0, y: 0 });
+    const s = readPad({ buttons: [], axes: [1, 0] }).stick;
+    expect(s.x).toBeCloseTo(1, 5);
+    expect(s.y).toBeCloseTo(0, 5);
+  });
+
+  it('survives junk: NaN axes, missing buttons, unknown button numbers', () => {
+    const r = readPad({ buttons: [{ pressed: true }, ...Array.from({ length: 30 }, () => ({ pressed: true }))], axes: [Number.NaN, undefined as unknown as number] });
+    expect(r.stick).toEqual({ x: 0, y: 0 });
+    expect(r.held.size).toBeGreaterThan(0);
+  });
+
+  it('the poller presses once, holds, releases, and leaves a touch stick alone', () => {
+    const input = new InputManager();
+    let pad: PadState | null = { buttons: buttons([0]), axes: [0, 0] };
+    const poller = new GamepadPoller(input, () => [pad]);
+    poller.poll();
+    let f = input.snapshot();
+    expect(isPressed(f, 'attack')).toBe(true);
+    poller.poll();
+    f = input.snapshot();
+    expect(isPressed(f, 'attack')).toBe(false);
+    expect(isHeld(f, 'attack')).toBe(true);
+    pad = { buttons: buttons([]), axes: [0, 0] };
+    poller.poll();
+    f = input.snapshot();
+    expect(isHeld(f, 'attack')).toBe(false);
+    // A touch stick set elsewhere is not cancelled by an idle pad.
+    input.setStick(1, 0);
+    poller.poll();
+    expect(input.snapshot().move.x).toBe(1);
+    // Unplugging releases everything.
+    pad = { buttons: buttons([1]), axes: [0, 0] };
+    poller.poll();
+    pad = null;
+    poller.poll();
+    expect(isHeld(input.snapshot(), 'dodge')).toBe(false);
+    expect(poller.connected).toBe(false);
   });
 });

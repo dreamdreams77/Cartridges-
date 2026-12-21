@@ -48,7 +48,11 @@ export class WorldScene implements Scene {
   /** Recent positions, for the dodge afterimage. Presentation only. */
   private trail: Array<{ x: number; y: number; facing: string }> = [];
 
-  constructor(opts: { seed?: number; start?: { map: string; spawn: string }; save?: SaveData } = {}) {
+  /** True for replays and demos: never writes to the player's save slot. */
+  private readonly ephemeral: boolean;
+
+  constructor(opts: { seed?: number; start?: { map: string; spawn: string }; save?: SaveData; ephemeral?: boolean } = {}) {
+    this.ephemeral = opts.ephemeral ?? false;
     this.world = new World(WORLD_CONTENT, new Rng(opts.seed ?? 20261225));
     if (opts.save) this.world.restore(opts.save.world, opts.save.playTicks);
     else {
@@ -145,7 +149,7 @@ export class WorldScene implements Scene {
   /** Write the current state to the save slot. Skipped while a map change is in flight. */
   save(): void {
     const g = this.game;
-    if (!g || this.world.state === 'fadeOut') return;
+    if (!g || this.ephemeral || this.world.state === 'fadeOut') return;
     const data: SaveData = {
       version: SAVE_VERSION,
       savedAt: Date.now(),
