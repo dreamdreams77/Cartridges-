@@ -15,6 +15,10 @@ export interface Settings {
   calm: boolean;
   /** How the picture is drawn: crisp pixels, faint scanlines, or the full CRT filter. */
   display: 'clean' | 'scanlines' | 'crt';
+  /** Touch steering: drag anywhere, or the older fixed joystick. */
+  touchSteer: 'drag' | 'stick';
+  /** Touch aim assist: attacks turn toward a nearby enemy, and A prefers attacking when one is close. */
+  aimAssist: boolean;
 }
 
 export const DISPLAY_MODES = ['clean', 'scanlines', 'crt'] as const;
@@ -25,6 +29,8 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   textSpeed: 'normal',
   calm: false,
   display: 'clean',
+  touchSteer: 'drag',
+  aimAssist: true,
 };
 
 export const TEXT_SPEED: Record<Settings['textSpeed'], number> = { slow: 0.3, normal: 0.5, fast: 1.2 };
@@ -49,6 +55,8 @@ export function sanitize(raw: unknown): Settings {
     textSpeed: ts === 'slow' || ts === 'fast' || ts === 'normal' ? ts : DEFAULT_SETTINGS.textSpeed,
     calm: typeof o['calm'] === 'boolean' ? o['calm'] : DEFAULT_SETTINGS.calm,
     display: display(o),
+    touchSteer: o['touchSteer'] === 'stick' ? 'stick' : 'drag',
+    aimAssist: typeof o['aimAssist'] === 'boolean' ? o['aimAssist'] : DEFAULT_SETTINGS.aimAssist,
   };
 }
 

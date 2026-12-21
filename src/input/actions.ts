@@ -39,6 +39,12 @@ export interface InputFrame {
   pressed: number;
   /** Actions that went up since the previous step. */
   released: number;
+  /**
+   * Set by the touch layer when touch aim assist is on. With no direction held, an attack turns
+   * toward the nearest enemy in reach, and A prefers attacking over talking when an enemy is close.
+   * Keyboard and gamepad never set it, so they behave exactly as before.
+   */
+  assist?: boolean;
 }
 
 export function emptyFrame(): InputFrame {

@@ -14,18 +14,20 @@ export interface Recording {
   format: 'cz-replay-1';
   /** Where it started: a normal save snapshot. */
   start: WorldSave;
-  /** One entry per simulation step: held, pressed, released, move x, move y. */
-  frames: Array<[number, number, number, number, number]>;
+  /** One entry per simulation step: held, pressed, released, move x, move y, and 1 if touch assist was on. */
+  frames: Array<[number, number, number, number, number, number?]>;
   /** Fingerprint of the world after the last frame, from `stateHash`. */
   hash?: string;
 }
 
 export function packFrame(f: InputFrame): Recording['frames'][number] {
-  return [f.held, f.pressed, f.released, f.move.x, f.move.y];
+  return f.assist ? [f.held, f.pressed, f.released, f.move.x, f.move.y, 1] : [f.held, f.pressed, f.released, f.move.x, f.move.y];
 }
 
 export function unpackFrame(p: Recording['frames'][number]): InputFrame {
-  return { held: p[0], pressed: p[1], released: p[2], move: { x: p[3], y: p[4] } };
+  const f: InputFrame = { held: p[0], pressed: p[1], released: p[2], move: { x: p[3], y: p[4] } };
+  if (p[5] === 1) f.assist = true;
+  return f;
 }
 
 /** 32-bit FNV-1a, as eight hex digits. Plenty to tell two simulations apart. */

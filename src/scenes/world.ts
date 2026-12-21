@@ -1,10 +1,10 @@
-import { SCREEN_H, SCREEN_W, TILE } from '../core/types';
+import { SCREEN_H, SCREEN_W, TILE, dirFromVec, rectsOverlap } from '../core/types';
 import { Rng } from '../core/rng';
 import { WORLD_CONTENT, FIRST_MAP } from '../content';
 import { isPressed, type InputFrame } from '../input/actions';
 import type { SaveData } from '../save/store';
 import { SAVE_VERSION } from '../save/store';
-import { PARRY_WINDOW } from '../combat/combat';
+import { PARRY_WINDOW, hurtbox, meleeBox } from '../combat/combat';
 import type { CombatEvent } from '../combat/types';
 import { Assets, type AnimatedDrawable } from '../render/assets';
 import { CombatView } from '../render/combat_view';
@@ -12,13 +12,27 @@ import { Darkness } from '../render/darkness';
 import type { Drawable, Gfx } from '../render/gfx';
 import { drawBanner, drawDialogueBox, drawPrompt } from '../ui/dialogue_box';
 import { drawCallout, drawHud } from '../ui/hud';
-import { World, walkFrame, type Npc, type PlacedProp } from '../world/world';
+import { World, walkFrame, npcBody, type Npc, type PlacedProp } from '../world/world';
+import type { Goal, TouchContext, TouchWorld } from '../input/touchmodel';
+import type { Rect } from '../core/types';
 import type { Game } from '../game';
 import type { Scene } from './scene';
 import { EndingScene } from './ending';
 import { PauseMenu } from './menu';
 import { MAP_MUSIC } from '../audio/music';
 import { TEXT_SPEED } from '../core/settings';
+
+/** How far past an enemy's body a tap still counts as hitting it, in world pixels. Fingers are fat. */
+const TAP_SLACK = 7;
+/** How far away a ranged hero will shoot a tapped enemy from. Melee heroes walk until the swing itself would connect. */
+const RANGED_GO = 96;
+
+const inflate = (r: Rect, by: number): Rect => ({ x: r.x - by, y: r.y - by, w: r.w + by * 2, h: r.h + by * 2 });
+const inside = (r: Rect, x: number, y: number): boolean => x >= r.x && y >= r.y && x <= r.x + r.w && y <= r.y + r.h;
+const nearest = (r: Rect, x: number, y: number): { x: number; y: number } => ({
+  x: Math.max(r.x, Math.min(x, r.x + r.w)),
+  y: Math.max(r.y, Math.min(y, r.y + r.h)),
+});
 
 const frameOf = (a: AnimatedDrawable, tick: number): Drawable => a.frames[a.speed > 0 ? Math.floor(tick / a.speed) % a.frames.length : 0] as Drawable;
 
@@ -31,7 +45,7 @@ interface Callout {
 }
 
 /** The walkable, fightable world: draws the map, props, people and fights, and runs the World simulation. */
-export class WorldScene implements Scene {
+export class WorldScene implements Scene, TouchWorld {
   readonly world: World;
   private readonly assets = new Assets(WORLD_CONTENT);
   private readonly view = new CombatView(this.assets);
@@ -79,6 +93,105 @@ export class WorldScene implements Scene {
       else if (e.id === 'show_credits') game.scenes.push(new EndingScene({ replay: true }));
     });
     this.save();
+    game.touchWorld = this;
+  }
+
+  exit(game: Game): void {
+    if (game.touchWorld === this) game.touchWorld = null;
+  }
+
+  // ------------------------------------------------------------- touch targeting
+
+  context(): TouchContext {
+    if (!this.game || this.game.scenes.top !== this) return 'other';
+    return this.world.state === 'dialogue' ? 'talk' : 'play';
+  }
+
+  hero(): { x: number; y: number } | null {
+    return { x: this.world.player.x, y: this.world.player.y };
+  }
+
+  toWorld(gx: number, gy: number): { x: number; y: number } {
+    return { x: gx + this.world.camera.x, y: gy + this.world.camera.y };
+  }
+
+  /** What a tap at a world point is for. Enemies first (you are in a fight), then people, then things, then the ground. */
+  pickAt(wx: number, wy: number): Goal | null {
+    const w = this.world;
+    if (w.state !== 'play') return null;
+    let best: { d: number; goal: Goal } | null = null;
+    const consider = (d: number, goal: Goal): void => {
+      if (!best || d < best.d) best = { d, goal };
+    };
+    for (const e of w.combat.enemies) {
+      if (e.dead || e.hidden) continue;
+      const hb = inflate(hurtbox(e, e.def.hurt.w, e.def.hurt.h), TAP_SLACK);
+      if (inside(hb, wx, wy)) consider(Math.hypot(e.x - wx, e.y - e.def.hurt.h / 2 - wy), { kind: 'enemy', id: String(e.id), x: e.x, y: e.y });
+    }
+    if (best) return (best as { goal: Goal }).goal;
+    for (const n of w.npcs) {
+      const body = inflate(npcBody(n), TAP_SLACK);
+      if (inside(body, wx, wy)) consider(Math.hypot(n.x - wx, n.y - 11 - wy), { kind: 'npc', id: n.id, x: n.x, y: n.y });
+    }
+    if (best) return (best as { goal: Goal }).goal;
+    for (const r of w.interactRects()) {
+      if (inside(inflate(r.rect, TAP_SLACK), wx, wy)) consider(Math.hypot(r.rect.x + r.rect.w / 2 - wx, r.rect.y + r.rect.h / 2 - wy), { kind: r.kind, id: r.id, x: r.rect.x + r.rect.w / 2, y: r.rect.y + r.rect.h / 2 });
+    }
+    if (best) return (best as { goal: Goal }).goal;
+    if (w.walkableAt(wx, wy)) return { kind: 'ground', id: 'ground', x: wx, y: wy };
+    return null;
+  }
+
+  locate(goal: Goal): { x: number; y: number } | null {
+    const w = this.world;
+    switch (goal.kind) {
+      case 'enemy': {
+        const e = w.combat.enemies.find((x) => String(x.id) === goal.id);
+        return e && !e.dead && !e.hidden ? { x: e.x, y: e.y } : null;
+      }
+      case 'npc': {
+        const n = w.npcs.find((x) => x.id === goal.id);
+        return n ? { x: n.x, y: n.y } : null;
+      }
+      case 'ground':
+        return { x: goal.x, y: goal.y };
+      default: {
+        const r = w.interactRects().find((x) => x.kind === goal.kind && x.id === goal.id);
+        if (!r) return null;
+        // Aim for the nearest point of the thing from where we stand, so we stop at its edge.
+        return nearest(r.rect, w.player.x, w.player.y - 6);
+      }
+    }
+  }
+
+  ready(goal: Goal): boolean {
+    const w = this.world;
+    const p = w.player;
+    switch (goal.kind) {
+      case 'ground':
+        return Math.hypot(goal.x - p.x, goal.y - p.y) <= 3;
+      case 'enemy': {
+        const e = w.combat.enemies.find((x) => String(x.id) === goal.id);
+        if (!e || e.dead || e.hidden) return false;
+        const hb = hurtbox(e, e.def.hurt.w, e.def.hurt.h);
+        const hero = w.combat.hero;
+        if (hero.ranged) {
+          const near = nearest(hb, p.x, p.y - 9);
+          return Math.hypot(near.x - p.x, near.y - (p.y - 9)) <= RANGED_GO;
+        }
+        const step = hero.melee?.[0];
+        if (!step) return false;
+        // Close enough means the swing we would start really covers it: same box the fight uses,
+        // facing the way the attack will face (the dominant axis toward the enemy).
+        const facing = dirFromVec(e.x - p.x, e.y - p.y, p.facing);
+        return rectsOverlap(meleeBox(p, facing, step), hb);
+      }
+      default: {
+        // The real test: would pressing confirm talk to exactly this?
+        const t = w.currentTarget();
+        return !!t && t.kind === goal.kind && t.id === goal.id;
+      }
+    }
   }
 
   /** Map the fight's events onto sound. Presentation only. */
@@ -182,7 +295,7 @@ export class WorldScene implements Scene {
     if (this.saveWarning > 0) this.saveWarning--;
     if (this.callout && ++this.callout.t >= this.callout.total) this.callout = null;
     // Fighting buttons only while there is fighting to do; conversations get the quiet layout.
-    const layout = this.world.state === 'dialogue' || this.world.mapDef.look === 'finder' ? 'basic' : 'full';
+    const layout = this.world.state === 'dialogue' ? 'talk' : this.world.mapDef.look === 'finder' ? 'basic' : 'full';
     if (layout !== this.touchLayout) {
       this.touchLayout = layout;
       game.touch.setLayout(layout);

@@ -41,9 +41,9 @@ npm run build && node tools/shot.mjs
 
 | Action | Keyboard | Touch |
 | --- | --- | --- |
-| Move | Arrows or WASD | Left thumb, floating stick |
-| Confirm / talk | Z, Enter, Space | A |
-| Attack | J | A |
+| Move | Arrows or WASD | Drag anywhere (the old fixed joystick is an option) |
+| Confirm / talk | Z, Enter, Space | A, or tap the person |
+| Attack | J | A, or tap the enemy |
 | Dodge | K or Left Shift | B |
 | Guard | L | G |
 | Special | I | S |
@@ -51,6 +51,8 @@ npm run build && node tools/shot.mjs
 | Previous / next hero | Q / R | < / > |
 | Menu | Esc or Tab | = |
 | Debug overlay | ` (backtick) | n/a |
+
+**Touch.** Drag anywhere to steer; tap a person, sign, chest, enemy or the ground to go there (and talk or attack); tap anywhere to advance a conversation; tap menu tabs and rows. Buttons sit in a thumb arc at the bottom right and are hidden during conversations. Aim assist (on by default, touch only) turns attacks toward a close enemy. Both the steering style and the assist can be changed in Options. Details, tests and honest limits (no physical phone has been used yet): [`docs/MOBILE_CONTROLS.md`](docs/MOBILE_CONTROLS.md).
 
 **Gamepad** (standard layout: Xbox, PlayStation, Switch pads): left stick or d-pad to move, A confirms and attacks, B cancels and dodges, X guards, Y uses the chip, bumpers swap heroes, either trigger is the special, Start opens the menu. The mapping is a pure function (`src/input/gamepad.ts`) with unit tests. It has not been tried on a physical pad; see the known issues.
 
