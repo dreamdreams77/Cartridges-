@@ -7,6 +7,7 @@ import { attachKeyboard } from './input/keyboard';
 import { attachTouch, type TouchHandle } from './input/touch';
 import { loadBindings, type KeyBindings } from './input/bindings';
 import { SceneStack, type Scene } from './scenes/scene';
+import { MemoryKV, SaveStore } from './save/store';
 
 /**
  * Owns the canvas, input, scene stack and the fixed-step loop. Everything the
@@ -19,6 +20,7 @@ export class Game {
   readonly input = new InputManager();
   readonly scenes: SceneStack;
   readonly touch: TouchHandle;
+  readonly saves: SaveStore;
   bindings: KeyBindings;
   /** Simulation steps since boot. */
   frame = 0;
@@ -35,7 +37,10 @@ export class Game {
     this.screen = new Screen(canvas);
     this.gfx = new Gfx(this.screen.ctx, this.font);
     this.scenes = new SceneStack(this);
-    this.bindings = loadBindings(safeStorage());
+    const kv = safeStorage();
+    this.bindings = loadBindings(kv);
+    // If the browser will not store anything (some private modes), play on in memory and say so.
+    this.saves = kv ? new SaveStore(kv) : new SaveStore(new MemoryKV(), 'cz.save', false);
     this.fixed = new FixedStep(() => this.step());
     attachKeyboard(window, this.input, () => this.bindings);
     this.touch = attachTouch(overlayRoot, this.input);
@@ -97,7 +102,11 @@ export class Game {
 
 function safeStorage(): Storage | undefined {
   try {
-    return window.localStorage;
+    const s = window.localStorage;
+    // Some browsers hand back a storage object that throws on write. Probe it.
+    s.setItem('cz.probe', '1');
+    s.removeItem('cz.probe');
+    return s;
   } catch {
     return undefined; // private mode or blocked
   }

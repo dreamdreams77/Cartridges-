@@ -348,21 +348,21 @@ function deskCrt(): string[] {
   c.px(30, 10, 'k');
   c.px(31, 10, 'k');
   // desk top
-  c.slab(0, 18, 48, 5, 'E', 'k', 'e', 'f');
+  c.slab(0, 18, 48, 5, 'w', 'k', 'W', 'l');
   // keyboard
-  c.rect(30, 19, 12, 3, 'w');
-  c.rect(30, 19, 12, 1, 'W');
-  c.rect(31, 21, 10, 1, 'A');
+  c.rect(30, 19, 12, 3, 'm');
+  c.rect(30, 19, 12, 1, 'l');
+  c.rect(31, 21, 10, 1, 'd');
   // mug
   c.rect(4, 19, 4, 3, 'W');
   c.rect(4, 19, 4, 1, 'w');
   c.px(8, 20, 'W');
   // desk front
   c.rect(0, 23, 48, 9, 'k');
-  c.rect(1, 23, 46, 8, 'f');
-  c.rect(1, 23, 46, 1, 'F');
+  c.rect(1, 23, 46, 8, 'B');
+  c.rect(1, 23, 46, 1, 'b');
   for (const x of [4, 28]) {
-    c.slab(x, 25, 16, 5, 'E', 'F', 'e', 'f');
+    c.slab(x, 25, 16, 5, 'n', 'k', 'B', 'k');
     c.rect(x + 6, 27, 4, 1, 'y');
   }
   return c.rows();

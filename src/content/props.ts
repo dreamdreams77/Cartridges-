@@ -52,7 +52,7 @@ export const PROPS: Record<string, PropDef> = {
   deskCrt: {
     art: 'deskCrt', w: 48, h: 32,
     solid: [{ x: 0, y: 16, w: 48, h: 14 }],
-    light: { x: 24, y: 14, r: 44, color: '#5fd4d0' },
+    light: { x: 24, y: 14, r: 34, color: '#5fd4d0' },
   },
   shelf: { art: 'shelf', w: 32, h: 32, solid: [{ x: 0, y: 12, w: 32, h: 18 }] },
   boxes: { art: 'boxes', w: 16, h: 24, solid: [{ x: 0, y: 12, w: 16, h: 11 }] },
@@ -68,6 +68,6 @@ export const PROPS: Record<string, PropDef> = {
   consoleTv: {
     art: 'consoleTv', w: 32, h: 28,
     solid: [{ x: 0, y: 12, w: 32, h: 15 }],
-    light: { x: 16, y: 12, r: 40, color: '#5fd4d0' },
+    light: { x: 16, y: 12, r: 32, color: '#5fd4d0' },
   },
 };

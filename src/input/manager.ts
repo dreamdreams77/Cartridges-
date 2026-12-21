@@ -36,9 +36,21 @@ export class InputManager {
     this.stick = { x, y };
   }
 
+  private stickBits(): number {
+    const { x, y } = this.stick;
+    let b = 0;
+    if (x > 0.55) b |= bitOf('right');
+    if (x < -0.55) b |= bitOf('left');
+    if (y > 0.55) b |= bitOf('down');
+    if (y < -0.55) b |= bitOf('up');
+    return b;
+  }
+
   /** Take the input for one simulation step. Call exactly once per step. */
   snapshot(): InputFrame {
-    const held = this.held;
+    // A pushed touch stick also counts as direction buttons, so menus can step through
+    // items with it the same way they do with arrow keys.
+    const held = this.held | this.stickBits();
     const pressed = (held & ~this.prevHeld) | this.tapped;
     const released = ~held & this.prevHeld;
     this.prevHeld = held;

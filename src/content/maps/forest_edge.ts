@@ -13,8 +13,6 @@ const g = new Grid(W, H, ';');
 const PATH: Array<[number, number]> = [[11, 19], [11, 14], [15, 14], [15, 9], [9, 9], [9, 3]];
 g.line(PATH, 'l', 2);
 g.rect(6, 0, 17, 2, 'v');
-// A clearing at the first bend
-g.rect(8, 12, 13, 16, 'l');
 
 const feature: PropPlacement[] = [
   { prop: 'ruin', x: 176, y: 196 },
@@ -22,6 +20,7 @@ const feature: PropPlacement[] = [
   { prop: 'sign', x: 208, y: 270 },
   { prop: 'sign', x: 184, y: 56 },
   { prop: 'stump', x: 100, y: 214 },
+  { prop: 'stump', x: 232, y: 60 },
   { prop: 'rock', x: 226, y: 150 },
   { prop: 'rock', x: 60, y: 120 },
   { prop: 'mushrooms', x: 104, y: 236 },
@@ -50,8 +49,8 @@ const free = (tx: number, ty: number): boolean => {
 };
 const strays = scatter({
   seed: 77,
-  count: 22,
-  props: ['darkTree', 'darkTree', 'bush', 'stump'],
+  count: 34,
+  props: ['darkTree', 'darkTree', 'darkTree', 'bush'],
   region: [2, 4, W - 3, H - 4],
   size: 24,
   allow: free,
@@ -66,7 +65,7 @@ export const FOREST_EDGE: MapDef = {
   h: H,
   ground: g.rows(),
   look: 'rook',
-  tint: { color: '#0e2a2e', alpha: 0.3 },
+  tint: { color: '#0e2a2e', alpha: 0.2 },
   props: [...edge, ...feature, ...strays],
   blocks: [
     tiles(0, 0, 5, 3),

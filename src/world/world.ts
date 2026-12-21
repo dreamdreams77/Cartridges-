@@ -5,6 +5,7 @@ import { isPressed, type InputFrame } from '../input/actions';
 import { Camera } from './camera';
 import { feetRect, moveEntity, type Mover } from './collision';
 import { DialogueRunner } from './dialogue';
+import type { WorldSave } from '../save/store';
 import { TileMap } from './tilemap';
 import type { DialogueDef, InteractDef, MapDef, NpcDef, PropDef, WorldContent } from './types';
 
@@ -87,6 +88,8 @@ export class World {
   /** Where to show the "you can talk to this" marker, in world pixels. */
   prompt: { x: number; y: number } | null = null;
   tick = 0;
+  /** Simulation steps spent actually playing, for the save slot. */
+  playTicks = 0;
   /** 0..1 black overlay used for map transitions. */
   fade = 0;
   /** Map name banner timer, counts down after entering a map. */
@@ -185,6 +188,7 @@ export class World {
 
   update(input: InputFrame): void {
     this.tick++;
+    this.playTicks++;
     if (this.banner > 0) this.banner--;
 
     switch (this.state) {
@@ -362,12 +366,15 @@ export class World {
     this.dialogue = null;
     this.talkingTo = null;
     this.state = 'play';
-    this.events.emit('dialogueEnd', { id: def.id });
+    // Apply the consequences before announcing the end, so anything that saves
+    // on dialogueEnd sees the new flags and any map change already under way.
     const end = def.onEnd;
-    if (!end) return;
-    for (const f of end.setFlag ?? []) this.flags.add(f);
-    if (end.event) this.events.emit('event', { id: end.event });
-    if (end.goto) this.beginTransition(end.goto.map, end.goto.spawn);
+    if (end) {
+      for (const f of end.setFlag ?? []) this.flags.add(f);
+      if (end.goto) this.beginTransition(end.goto.map, end.goto.spawn);
+    }
+    this.events.emit('dialogueEnd', { id: def.id });
+    if (end?.event) this.events.emit('event', { id: end.event });
   }
 
   // ------------------------------------------------------------ transitions
@@ -388,6 +395,41 @@ export class World {
         return;
       }
     }
+  }
+
+  /** Everything about the world worth keeping in a save. */
+  snapshot(): WorldSave {
+    return {
+      map: this.mapDef.id,
+      x: Math.round(this.player.x * 100) / 100,
+      y: Math.round(this.player.y * 100) / 100,
+      facing: this.player.facing,
+      flags: [...this.flags].sort(),
+      rng: this.rng.getState(),
+    };
+  }
+
+  /**
+   * Put the world back as saved. If the saved spot is no longer walkable (the
+   * map changed in an update), fall back to the map's first spawn instead of
+   * trapping the player inside a wall.
+   */
+  restore(s: WorldSave, playTicks = 0): void {
+    const def = this.content.maps[s.map];
+    const map = def ? s.map : 'continue_town';
+    const spawn = (this.content.maps[map] as MapDef).spawns[0] as MapDef['spawns'][number];
+    this.flags.clear();
+    for (const f of s.flags) this.flags.add(f);
+    this.load(map, spawn.id);
+    if (def && this.walkableAt(s.x, s.y)) {
+      this.player.x = s.x;
+      this.player.y = s.y;
+      this.player.facing = s.facing;
+      this.camera.snap(this.player.x, this.player.y - 8, this.tiles.pxW, this.tiles.pxH);
+    }
+    this.rng.setState(s.rng);
+    this.playTicks = playTicks;
+    this.banner = 0;
   }
 
   /** Props and entities in draw order (back to front). Presentation helper, pure. */

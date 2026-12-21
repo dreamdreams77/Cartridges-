@@ -11,11 +11,10 @@ const W = 30;
 const H = 22;
 const g = new Grid(W, H, ',');
 
-// Plaza and roads
-g.rect(11, 7, 18, 13, 'c');
+// Roads first, then the plaza on top so it stays a clean rectangle
 g.line([[14, 0], [14, 21]], 'd', 2);
 g.line([[2, 10], [27, 10]], 'd', 2);
-g.rect(14, 7, 15, 13, 'c');
+g.rect(11, 7, 18, 13, 'c');
 // Short lanes to the buildings
 g.line([[5, 6], [5, 10]], 'd', 2);
 g.line([[23, 6], [23, 10]], 'd', 2);
