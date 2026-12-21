@@ -27,6 +27,7 @@ export class TitleScene implements Scene {
   enter(game: Game): void {
     this.cart = toDrawable(parsePixels(cartridge(), MASTER, 'cartridge'));
     this.refresh(game);
+    game.audio.music('title');
   }
 
   private refresh(game: Game): void {
@@ -44,14 +45,21 @@ export class TitleScene implements Scene {
   update(game: Game, input: InputFrame): void {
     this.t++;
     const n = this.items.length;
-    if (isPressed(input, 'down')) this.index = (this.index + 1) % n;
-    if (isPressed(input, 'up')) this.index = (this.index + n - 1) % n;
+    if (isPressed(input, 'down')) {
+      this.index = (this.index + 1) % n;
+      game.audio.sfx('move');
+    }
+    if (isPressed(input, 'up')) {
+      this.index = (this.index + n - 1) % n;
+      game.audio.sfx('move');
+    }
     if (this.mode === 'confirmNew' && isPressed(input, 'cancel')) {
       this.mode = 'menu';
       this.index = 1;
       return;
     }
     if (!isPressed(input, 'confirm')) return;
+    game.audio.sfx('confirm');
 
     const choice = this.items[this.index];
     if (this.mode === 'confirmNew') {

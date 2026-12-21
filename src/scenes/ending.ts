@@ -46,6 +46,7 @@ export class EndingScene implements Scene {
   enter(game: Game): void {
     this.cart = toDrawable(parsePixels(cartridge(), MASTER, 'cartridge'));
     game.touch.setLayout('basic');
+    game.audio.music('ending');
   }
 
   private get creditLines(): Array<{ text: string; heading: boolean }> {

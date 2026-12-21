@@ -8,6 +8,8 @@ import { attachTouch, type TouchHandle } from './input/touch';
 import { loadBindings, type KeyBindings } from './input/bindings';
 import { SceneStack, type Scene } from './scenes/scene';
 import { MemoryKV, SaveStore } from './save/store';
+import { AudioEngine } from './audio/engine';
+import { loadSettings, saveSettings, type Settings } from './core/settings';
 
 /**
  * Owns the canvas, input, scene stack and the fixed-step loop. Everything the
@@ -21,6 +23,9 @@ export class Game {
   readonly scenes: SceneStack;
   readonly touch: TouchHandle;
   readonly saves: SaveStore;
+  readonly settings: Settings;
+  readonly audio: AudioEngine;
+  private readonly kv: Storage | undefined;
   bindings: KeyBindings;
   /** Simulation steps since boot. */
   frame = 0;
@@ -38,11 +43,17 @@ export class Game {
     this.gfx = new Gfx(this.screen.ctx, this.font);
     this.scenes = new SceneStack(this);
     const kv = safeStorage();
+    this.kv = kv;
+    this.settings = loadSettings(kv);
+    this.audio = new AudioEngine(this.settings);
     this.bindings = loadBindings(kv);
     // If the browser will not store anything (some private modes), play on in memory and say so.
     this.saves = kv ? new SaveStore(kv) : new SaveStore(new MemoryKV(), 'cz.save', false);
     this.fixed = new FixedStep(() => this.step());
     attachKeyboard(window, this.input, () => this.bindings);
+    // Browsers keep sound off until the first real tap or key press.
+    const unlock = (): void => this.audio.unlock();
+    for (const ev of ['keydown', 'pointerdown', 'touchstart'] as const) window.addEventListener(ev, unlock, { passive: true });
     this.touch = attachTouch(overlayRoot, this.input);
     this.debug = new URLSearchParams(location.search).has('debug');
     window.addEventListener('keydown', (e) => {
@@ -56,6 +67,12 @@ export class Game {
         this.lastTime = 0;
       }
     });
+  }
+
+  /** Persist the options and apply them right away. */
+  applySettings(): void {
+    saveSettings(this.kv, this.settings);
+    this.audio.applyVolumes();
   }
 
   start(first: Scene): void {
@@ -83,6 +100,7 @@ export class Game {
 
   private render(dt: number): void {
     this.scenes.render(this.gfx);
+    if (this.settings.scanlines) for (let y = 1; y < 180; y += 2) this.gfx.overlayRect(0, y, 320, 1, '#000000', 0.16);
     if (this.debug) this.drawDebug(dt);
     this.screen.present();
   }

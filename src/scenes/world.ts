@@ -1,7 +1,7 @@
 import { SCREEN_H, SCREEN_W, TILE } from '../core/types';
 import { Rng } from '../core/rng';
 import { WORLD_CONTENT, FIRST_MAP } from '../content';
-import type { InputFrame } from '../input/actions';
+import { isPressed, type InputFrame } from '../input/actions';
 import type { SaveData } from '../save/store';
 import { SAVE_VERSION } from '../save/store';
 import { PARRY_WINDOW } from '../combat/combat';
@@ -16,6 +16,9 @@ import { World, walkFrame, type Npc, type PlacedProp } from '../world/world';
 import type { Game } from '../game';
 import type { Scene } from './scene';
 import { EndingScene } from './ending';
+import { PauseMenu } from './menu';
+import { MAP_MUSIC } from '../audio/music';
+import { TEXT_SPEED } from '../core/settings';
 
 const frameOf = (a: AnimatedDrawable, tick: number): Drawable => a.frames[a.speed > 0 ? Math.floor(tick / a.speed) % a.frames.length : 0] as Drawable;
 
@@ -58,16 +61,66 @@ export class WorldScene implements Scene {
     this.game = game;
     // Autosave whenever the story moves: arriving somewhere new, or finishing a conversation.
     this.world.events.on('mapLoaded', () => this.save());
-    this.world.events.on('dialogueEnd', () => this.save());
+    this.world.events.on('dialogueEnd', (d) => {
+      this.save();
+      if (d.id === 'keydoor_unlock') game.audio.sfx('unlock');
+      else if (d.id.startsWith('lamp.')) game.audio.sfx('save');
+      else if (d.id === 'morrow_first') game.audio.sfx('join');
+      else if (d.id === 'fountain_turnin') game.audio.sfx('fountain');
+    });
     this.world.combat.events.on('event', (e) => this.onCombat(e));
     this.world.events.on('event', (e) => {
+      this.onWorldEvent(e.id);
       if (e.id === 'chapter1_end') game.scenes.push(new EndingScene());
       else if (e.id === 'show_credits') game.scenes.push(new EndingScene({ replay: true }));
     });
     this.save();
   }
 
+  /** Map the fight's events onto sound. Presentation only. */
+  private sound(e: CombatEvent): void {
+    const a = this.game?.audio;
+    if (!a) return;
+    switch (e.type) {
+      case 'swing': a.sfx(e.step >= 2 ? 'swing3' : e.step === 1 ? 'swing2' : 'swing1'); break;
+      case 'shoot': a.sfx('shoot'); break;
+      case 'hitEnemy': a.sfx(e.blocked ? 'blocked' : e.crit ? 'crit' : 'hit'); break;
+      case 'hitPlayer': a.sfx('hurt'); break;
+      case 'parry': a.sfx('parry'); break;
+      case 'dodge': a.sfx('dodge'); break;
+      case 'special': a.sfx('special'); break;
+      case 'combo': a.sfx('combo'); break;
+      case 'kill': a.sfx(e.boss ? 'bossDefeated' : 'kill'); break;
+      case 'pickup': a.sfx('pickup'); break;
+      case 'heal': a.sfx('heal'); break;
+      case 'levelUp': a.sfx('levelUp'); break;
+      case 'swap': a.sfx('swap'); break;
+      case 'heroDown': a.sfx('heroDown'); break;
+      case 'gameOver': a.sfx('gameOver'); break;
+      case 'bossPhase': a.sfx('bossPhase'); break;
+      case 'telegraph': a.sfx('telegraph'); break;
+      case 'chip': a.sfx('chip'); break;
+      case 'secondSave': a.sfx('secondSave'); break;
+      default: break;
+    }
+  }
+
+  /** Which music fits right now: the boss's own theme while it is alive and awake, otherwise the map's. */
+  private musicNow(): { id: string | null; tempo: number } {
+    const boss = this.world.combat.enemies.find((e) => e.def.boss && !e.dead && e.state !== 'intro');
+    if (boss) return { id: 'stag', tempo: boss.phase >= 3 ? 1.14 : boss.phase === 2 ? 1.06 : 1 };
+    return { id: MAP_MUSIC[this.world.mapDef.id] ?? null, tempo: 1 };
+  }
+
+  private onWorldEvent(id: string): void {
+    const a = this.game?.audio;
+    if (!a) return;
+    if (id.startsWith('got.')) a.sfx('item');
+    else if (id.startsWith('quest.')) a.sfx('quest');
+  }
+
   private onCombat(e: CombatEvent): void {
+    this.sound(e);
     const say = (text: string, sub: string | undefined, color: string, total = 110): void => {
       this.callout = { text, sub, color, t: 0, total };
     };
@@ -107,7 +160,21 @@ export class WorldScene implements Scene {
   }
 
   update(game: Game, input: InputFrame): void {
+    this.world.textSpeed = TEXT_SPEED[game.settings.textSpeed];
+    const before = this.world.dialogue ? `${this.world.dialogue.index}:${Math.floor(this.world.dialogue.visible.length / 3)}` : '';
+    const mapBefore = this.world.mapDef.id;
+    if (isPressed(input, 'menu') && this.world.state === 'play' && this.world.mapDef.look !== 'finder') {
+      game.scenes.push(new PauseMenu(this.world, (h) => this.assets.character(h).idle.down));
+      return;
+    }
     this.world.update(input);
+    if (this.world.dialogue && !this.world.dialogue.isClosed) {
+      const now = `${this.world.dialogue.index}:${Math.floor(this.world.dialogue.visible.length / 3)}`;
+      if (now !== before && this.world.dialogue.visible.length > 0) game.audio.sfx('blip');
+    }
+    if (this.world.mapDef.id !== mapBefore) game.audio.sfx('door');
+    const m = this.musicNow();
+    game.audio.music(m.id, m.tempo);
     if (this.saveWarning > 0) this.saveWarning--;
     if (this.callout && ++this.callout.t >= this.callout.total) this.callout = null;
     // Fighting buttons only while there is fighting to do; conversations get the quiet layout.
@@ -147,7 +214,7 @@ export class WorldScene implements Scene {
     const c = w.combat;
 
     g.clear('#15101f');
-    const sh = c.shake;
+    const sh = this.game?.settings.calm ? 0 : c.shake;
     const ox = sh > 0.4 ? Math.round(Math.sin(tick * 2.3) * sh * 0.8) : 0;
     const oy = sh > 0.4 ? Math.round(Math.cos(tick * 3.1) * sh * 0.8) : 0;
     g.setCamera(w.camera.x + ox, w.camera.y + oy);
@@ -194,7 +261,7 @@ export class WorldScene implements Scene {
     if (w.banner > 0 && w.state !== 'dialogue') drawBanner(g, w.mapDef.name, w.banner);
     if (this.saveWarning > 0) g.text('Could not save. Check storage.', 6, SCREEN_H - 12, '#e8a83a');
     // A flash when the hero is hurt, so it cannot be missed
-    if (c.fight.state === 'hurt' && c.fight.t < 5) g.overlay('#e0524d', 0.22 - c.fight.t * 0.04);
+    if (!this.game?.settings.calm && c.fight.state === 'hurt' && c.fight.t < 5) g.overlay('#e0524d', 0.22 - c.fight.t * 0.04);
     g.overlay('#15101f', w.fade);
   }
 
