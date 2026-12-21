@@ -130,7 +130,11 @@ describe('content is internally consistent', () => {
       expect(LOOKS[m.look], `${m.id} look`).toBeDefined();
       for (const p of m.props) expect(C.props[p.prop], `${m.id} prop ${p.prop}`).toBeDefined();
       for (const n of m.npcs ?? []) expect(C.npcs[n.npc], `${m.id} npc ${n.npc}`).toBeDefined();
-      for (const i of m.interacts ?? []) expect(C.dialogues[i.dialogue], `${m.id} interact ${i.id}`).toBeDefined();
+      for (const i of m.interacts ?? []) {
+        const ids = [...(i.dialogue ? [i.dialogue] : []), ...(i.choices ?? []).map((c) => c.id)];
+        expect(ids.length, `${m.id} interact ${i.id} says nothing`).toBeGreaterThan(0);
+        for (const id of ids) expect(C.dialogues[id], `${m.id} interact ${i.id} -> ${id}`).toBeDefined();
+      }
       for (const e of m.exits ?? []) {
         const target = C.maps[e.to];
         expect(target, `${m.id} exit ${e.id}`).toBeDefined();

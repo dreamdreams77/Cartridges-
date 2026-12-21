@@ -6,8 +6,12 @@ import { Camera } from './camera';
 import { feetRect, moveEntity, type Mover } from './collision';
 import { DialogueRunner } from './dialogue';
 import type { WorldSave } from '../save/store';
+import { Combat, type CombatHost, type Enemy } from '../combat/combat';
+import { Party } from '../combat/party';
+import { QUESTS, QUEST_ORDER, questState, type QuestState } from '../content/quests';
+import { ITEMS } from '../content/items';
 import { TileMap } from './tilemap';
-import type { DialogueDef, InteractDef, MapDef, NpcDef, PropDef, WorldContent } from './types';
+import type { ChestDef, DialogueChoice, DialogueDef, DoorDef, Grant, InteractDef, LampDef, MapDef, NpcDef, PickupDef, PropDef, WorldContent } from './types';
 
 export const WALK_SPEED = 1.25;
 export const NPC_SPEED = 0.5;
@@ -40,6 +44,21 @@ export interface PlacedProp {
   y: number;
   /** Depth sort key: the bottom edge of the prop. */
   sortY: number;
+  /** For things that change with the story: which prop to show right now. */
+  dyn?: () => string;
+}
+
+export interface Toast {
+  text: string;
+  t: number;
+}
+
+export interface GroundItem {
+  id: string;
+  x: number;
+  y: number;
+  item: string;
+  needs?: string;
 }
 
 export interface WorldEvents {
@@ -50,6 +69,8 @@ export interface WorldEvents {
 }
 
 export type WorldState = 'play' | 'dialogue' | 'fadeOut' | 'fadeIn';
+
+type Target = { kind: 'npc'; npc: Npc } | { kind: 'interact'; def: InteractDef; rect: Rect } | { kind: 'chest'; def: ChestDef; rect: Rect } | { kind: 'lamp'; def: LampDef; rect: Rect };
 
 export function walkFrame(w: Walker): number {
   return Math.floor(w.walkT / WALK_FRAME_TICKS) % 4;
@@ -66,14 +87,18 @@ export function npcBody(n: Walker): Rect {
 }
 
 /**
- * The whole simulation of a walkable world: player, NPCs, props, collision,
- * conversations and map changes. It has no DOM, canvas or audio, so it runs
- * under Node in tests exactly as it does in the browser.
+ * The whole simulation of a walkable, fightable world: the player and party,
+ * NPCs, props, collision, combat, conversations, quests and map changes. It has
+ * no DOM, canvas or audio, so it runs under Node in tests exactly as it does in
+ * the browser.
  */
-export class World {
+export class World implements CombatHost {
   readonly events = new EventBus<WorldEvents>();
   readonly flags = new Set<string>();
+  readonly counters: Record<string, number> = {};
   readonly camera = new Camera();
+  party = new Party();
+  readonly combat: Combat;
 
   mapDef!: MapDef;
   tiles!: TileMap;
@@ -81,6 +106,9 @@ export class World {
   npcs: Npc[] = [];
   props: PlacedProp[] = [];
   solids: Rect[] = [];
+  doors: DoorDef[] = [];
+  groundItems: GroundItem[] = [];
+  toasts: Toast[] = [];
 
   state: WorldState = 'play';
   dialogue: DialogueRunner | null = null;
@@ -95,17 +123,46 @@ export class World {
   /** Map name banner timer, counts down after entering a map. */
   banner = 0;
   textSpeed = 0.8;
+  /** Where you wake after a defeat. */
+  checkpoint: { map: string; spawn: string } = { map: 'continue_town', spawn: 'arrival' };
+  /** True while the party is down and the world is fading to the checkpoint. */
+  defeated = false;
 
   private pending: { map: string; spawn: string } | null = null;
   private fadeT = 0;
+  private rewind = false;
+  private dynProps: PlacedProp[] = [];
 
   constructor(
     readonly content: WorldContent,
     readonly rng: Rng,
-  ) {}
+  ) {
+    this.combat = new Combat(this, this.party);
+    this.combat.events.on('event', (e) => {
+      if (e.type === 'gameOver') this.onGameOver();
+      else if (e.type === 'levelUp') this.toast(`Level ${e.level}! Everyone feels a little braver.`);
+      else if (e.type === 'pickup' && e.item !== 'heart') this.toast(`Got ${ITEMS[e.item]?.name ?? e.item}`);
+      else if (e.type === 'combo') this.toast(e.name);
+    });
+  }
+
+  get safe(): boolean {
+    return !!this.mapDef?.safe;
+  }
+
+  /** Swap in a different party (loading a save). Keeps combat pointed at it. */
+  setParty(p: Party): void {
+    this.party = p;
+    (this.combat as { party: Party }).party = p;
+  }
 
   start(map: string, spawn: string): void {
     this.load(map, spawn);
+  }
+
+  toast(text: string): void {
+    this.toasts.push({ text, t: 0 });
+    if (this.toasts.length > 4) this.toasts.shift();
   }
 
   load(mapId: string, spawnId: string): void {
@@ -117,15 +174,28 @@ export class World {
     this.tiles = new TileMap(def, this.content.tiles, this.content.groundChars, this.content.objectChars);
 
     this.props = [];
+    this.dynProps = [];
     this.solids = [];
-    for (const p of def.props) {
-      const pd = this.content.props[p.prop];
-      if (!pd) throw new Error(`Map "${mapId}" uses unknown prop "${p.prop}"`);
-      this.props.push({ key: p.prop, def: pd, x: p.x, y: p.y, sortY: p.y + pd.h });
-      for (const r of pd.solid ?? []) this.solids.push({ x: p.x + r.x, y: p.y + r.y, w: r.w, h: r.h });
+    const addProp = (key: string, x: number, y: number, solidAlways: boolean, dyn?: () => string): PlacedProp => {
+      const pd = this.content.props[key];
+      if (!pd) throw new Error(`Map "${mapId}" uses unknown prop "${key}"`);
+      const placed: PlacedProp = { key, def: pd, x, y, sortY: y + pd.h, dyn };
+      this.props.push(placed);
+      if (dyn) this.dynProps.push(placed);
+      if (solidAlways) for (const r of pd.solid ?? []) this.solids.push({ x: x + r.x, y: y + r.y, w: r.w, h: r.h });
+      return placed;
+    };
+    for (const p of def.props) addProp(p.prop, p.x, p.y, true);
+    for (const c of def.chests ?? []) {
+      addProp('chest', c.x, c.y, true, () => (this.flags.has(`chest.${c.id}`) ? 'chestOpen' : 'chest'));
     }
-
+    for (const l of def.lamps ?? []) addProp('saveLamp', l.x, l.y, true);
+    this.doors = def.doors ?? [];
+    for (const d of this.doors) addProp(d.closed, d.x, d.y, false, () => (this.flags.has(d.openFlag) ? d.open : d.closed));
     for (const b of def.blocks ?? []) this.solids.push(b);
+    this.syncDynamicProps();
+
+    this.groundItems = (def.pickups ?? []).map((p: PickupDef) => ({ id: p.id, x: p.x, y: p.y, item: p.item, needs: p.needs }));
 
     this.npcs = [];
     for (const n of def.npcs ?? []) {
@@ -151,17 +221,50 @@ export class World {
     this.dialogue = null;
     this.talkingTo = null;
     this.prompt = null;
+    if (def.safe) this.party.healAll();
+    if (def.safe || spawn.checkpoint) this.checkpoint = { map: mapId, spawn: spawnId };
+    this.combat.reset(def.enemies ?? []);
+    if (this.rewind) {
+      this.rewind = false;
+      this.defeated = false;
+      this.combat.revive();
+      this.toast('You come to, safe and a little embarrassed.');
+    }
+    this.refreshQuests();
     this.camera.snap(this.player.x, this.player.y - 8, this.tiles.pxW, this.tiles.pxH);
     this.banner = 150;
     this.events.emit('mapLoaded', { map: mapId });
   }
 
+  private syncDynamicProps(): void {
+    for (const p of this.dynProps) {
+      const key = (p.dyn as () => string)();
+      if (key !== p.key) {
+        p.key = key;
+        p.def = this.content.props[key] as PropDef;
+      }
+    }
+  }
+
   // -------------------------------------------------------------- collision
+
+  private doorSolid(r: Rect): boolean {
+    for (const d of this.doors) {
+      if (this.flags.has(d.openFlag)) continue;
+      if (rectsOverlap(r, { x: d.x + d.solid.x, y: d.y + d.solid.y, w: d.solid.w, h: d.solid.h })) return true;
+    }
+    return false;
+  }
 
   private solidAt(r: Rect): boolean {
     if (this.tiles.rectBlocked(r)) return true;
     for (const s of this.solids) if (rectsOverlap(r, s)) return true;
-    return false;
+    return this.doorSolid(r);
+  }
+
+  /** Solid for creatures that fight: walls, props and shut doors, not people. */
+  blocked(feet: Rect): boolean {
+    return this.solidAt(feet);
   }
 
   private blockedForPlayer = (r: Rect): boolean => {
@@ -184,12 +287,34 @@ export class World {
     return !this.solidAt(feetRect(x, y));
   }
 
+  walkPlayer(mx: number, my: number, speedMul: number): void {
+    const p = this.player;
+    if (mx === 0 && my === 0) {
+      p.moving = false;
+      p.walkT = WALK_FRAME_TICKS - 1;
+      return;
+    }
+    const bx = p.x;
+    const by = p.y;
+    moveEntity(p, mx * WALK_SPEED * speedMul, my * WALK_SPEED * speedMul, this.blockedForPlayer);
+    p.facing = dirFromVec(mx, my, p.facing);
+    p.moving = Math.abs(p.x - bx) + Math.abs(p.y - by) > 0.01;
+    if (p.moving) p.walkT++;
+    else p.walkT = WALK_FRAME_TICKS - 1;
+  }
+
+  shovePlayer(dx: number, dy: number): void {
+    moveEntity(this.player, dx, dy, this.blockedForPlayer, 2);
+  }
+
   // ----------------------------------------------------------------- update
 
   update(input: InputFrame): void {
     this.tick++;
     this.playTicks++;
     if (this.banner > 0) this.banner--;
+    for (const t of this.toasts) t.t++;
+    this.toasts = this.toasts.filter((t) => t.t < 200);
 
     switch (this.state) {
       case 'fadeOut':
@@ -217,30 +342,30 @@ export class World {
         this.updateNpcs();
         break;
       case 'play':
-        this.updatePlayer(input);
-        this.updateNpcs();
-        this.checkExits();
-        if (this.state === 'play') this.updateInteraction(input);
+        this.updatePlay(input);
         break;
     }
     this.camera.follow(this.player.x, this.player.y - 8, this.tiles.pxW, this.tiles.pxH);
   }
 
-  private updatePlayer(input: InputFrame): void {
-    const p = this.player;
-    const { x: mx, y: my } = input.move;
-    if (mx === 0 && my === 0) {
-      p.moving = false;
-      p.walkT = WALK_FRAME_TICKS - 1;
-      return;
-    }
-    const bx = p.x;
-    const by = p.y;
-    moveEntity(p, mx * WALK_SPEED, my * WALK_SPEED, this.blockedForPlayer);
-    p.facing = dirFromVec(mx, my, p.facing);
-    p.moving = Math.abs(p.x - bx) + Math.abs(p.y - by) > 0.01;
-    if (p.moving) p.walkT++;
-    else p.walkT = WALK_FRAME_TICKS - 1;
+  private updatePlay(input: InputFrame): void {
+    // Talking wins over attacking, so the A button on a phone does the sensible thing.
+    const talked = this.combat.fight.state === 'free' && this.updateInteraction(input);
+    if (!talked) this.combat.update(input);
+    if (this.state !== 'play') return;
+    this.updateNpcs();
+    this.checkExits();
+    this.checkTriggers();
+    this.collectItems();
+    if (this.tick % 15 === 0) this.refreshQuests();
+    this.syncDynamicProps();
+  }
+
+  private onGameOver(): void {
+    if (this.defeated) return;
+    this.defeated = true;
+    this.rewind = true;
+    this.beginTransition(this.checkpoint.map, this.checkpoint.spawn);
   }
 
   private updateNpcs(): void {
@@ -292,49 +417,89 @@ export class World {
 
   // ------------------------------------------------------------ interaction
 
-  private findTarget(): { kind: 'npc'; npc: Npc } | { kind: 'interact'; def: InteractDef } | null {
-    const probe = probeRect(this.player);
-    let best: { d: number; t: { kind: 'npc'; npc: Npc } | { kind: 'interact'; def: InteractDef } } | null = null;
-    const consider = (d: number, t: NonNullable<typeof best>['t']): void => {
-      if (!best || d < best.d) best = { d, t };
-    };
-    for (const n of this.npcs) {
-      if (rectsOverlap(probe, npcBody(n))) consider(Math.hypot(n.x - this.player.x, n.y - this.player.y), { kind: 'npc', npc: n });
-    }
-    for (const i of this.mapDef.interacts ?? []) {
-      if (rectsOverlap(probe, i.rect)) {
-        const cx = i.rect.x + i.rect.w / 2;
-        const cy = i.rect.y + i.rect.h / 2;
-        consider(Math.hypot(cx - this.player.x, cy - this.player.y), { kind: 'interact', def: i });
-      }
-    }
-    const found = best as { d: number; t: { kind: 'npc'; npc: Npc } | { kind: 'interact'; def: InteractDef } } | null;
-    return found ? found.t : null;
+  private chestRect(c: { x: number; y: number }): Rect {
+    return { x: c.x - 4, y: c.y - 2, w: 24, h: 24 };
   }
 
-  private updateInteraction(input: InputFrame): void {
+  private findTarget(): Target | null {
+    const probe = probeRect(this.player);
+    let best: { d: number; t: Target } | null = null;
+    const consider = (d: number, t: Target): void => {
+      if (!best || d < best.d) best = { d, t };
+    };
+    const px = this.player.x;
+    const py = this.player.y;
+    for (const n of this.npcs) {
+      if (rectsOverlap(probe, npcBody(n))) consider(Math.hypot(n.x - px, n.y - py), { kind: 'npc', npc: n });
+    }
+    for (const i of this.mapDef.interacts ?? []) {
+      if (rectsOverlap(probe, i.rect)) consider(Math.hypot(i.rect.x + i.rect.w / 2 - px, i.rect.y + i.rect.h / 2 - py), { kind: 'interact', def: i, rect: i.rect });
+    }
+    for (const c of this.mapDef.chests ?? []) {
+      const r = this.chestRect(c);
+      if (rectsOverlap(probe, r)) consider(Math.hypot(r.x + r.w / 2 - px, r.y + r.h / 2 - py), { kind: 'chest', def: c, rect: r });
+    }
+    for (const l of this.mapDef.lamps ?? []) {
+      const r = { x: l.x - 2, y: l.y + 14, w: 20, h: 20 };
+      if (rectsOverlap(probe, r)) consider(Math.hypot(r.x + r.w / 2 - px, r.y + r.h / 2 - py), { kind: 'lamp', def: l, rect: r });
+    }
+    return (best as { t: Target } | null)?.t ?? null;
+  }
+
+  /** Returns true if a conversation started this tick. */
+  private updateInteraction(input: InputFrame): boolean {
     const t = this.findTarget();
     if (!t) {
       this.prompt = null;
-      return;
+      return false;
     }
     if (t.kind === 'npc') this.prompt = { x: t.npc.x, y: t.npc.y - 26 };
-    else this.prompt = { x: t.def.rect.x + t.def.rect.w / 2, y: t.def.rect.y - 4 };
-    if (!isPressed(input, 'confirm')) return;
+    else this.prompt = { x: t.rect.x + t.rect.w / 2, y: t.rect.y - 4 };
+    if (!isPressed(input, 'confirm')) return false;
 
-    if (t.kind === 'npc') {
-      const n = t.npc;
-      n.facing = dirFromVec(this.player.x - n.x, this.player.y - n.y, n.facing);
-      n.moving = false;
-      const id = this.pickDialogue(n.def);
-      if (id) this.startDialogue(id, n);
-    } else {
-      this.startDialogue(t.def.dialogue, null);
+    this.refreshQuests();
+    switch (t.kind) {
+      case 'npc': {
+        const n = t.npc;
+        n.facing = dirFromVec(this.player.x - n.x, this.player.y - n.y, n.facing);
+        n.moving = false;
+        const id = this.pickChoice(n.def.dialogues);
+        if (!id) return false;
+        this.startDialogue(id, n);
+        return true;
+      }
+      case 'interact': {
+        const id = t.def.choices ? this.pickChoice(t.def.choices) : t.def.dialogue;
+        if (!id) return false;
+        this.startDialogue(id, null);
+        return true;
+      }
+      case 'chest': {
+        const c = t.def;
+        if (this.flags.has(`chest.${c.id}`)) {
+          this.startDialogueDef({ id: `chest.${c.id}.empty`, lines: [{ text: 'Empty now. It still smells faintly of old paper.' }] }, null);
+        } else {
+          this.startDialogueDef({ id: `chest.${c.id}`, lines: [{ text: c.text }], onEnd: { setFlag: [`chest.${c.id}`], give: c.give } }, null);
+        }
+        return true;
+      }
+      case 'lamp': {
+        this.startDialogueDef(
+          {
+            id: `lamp.${t.def.id}`,
+            lines: [{ text: 'A save lamp. Its flame does not flicker. It listens.' }, { text: 'You feel rested. If things go badly, you will wake here.' }],
+            onEnd: { heal: true },
+          },
+          null,
+        );
+        this.checkpoint = { map: this.mapDef.id, spawn: t.def.spawn };
+        return true;
+      }
     }
   }
 
-  private pickDialogue(def: NpcDef): string | null {
-    for (const c of def.dialogues) {
+  private pickChoice(choices: readonly DialogueChoice[]): string | null {
+    for (const c of choices) {
       if (c.if && !this.flags.has(c.if)) continue;
       if (c.not && this.flags.has(c.not)) continue;
       return c.id;
@@ -345,11 +510,16 @@ export class World {
   startDialogue(id: string, npc: Npc | null): void {
     const def = this.content.dialogues[id];
     if (!def) throw new Error(`Unknown dialogue "${id}"`);
+    this.startDialogueDef(def, npc);
+  }
+
+  startDialogueDef(def: DialogueDef, npc: Npc | null): void {
     this.dialogue = new DialogueRunner(def, this.textSpeed);
     this.talkingTo = npc;
     this.state = 'dialogue';
     this.prompt = null;
-    this.events.emit('dialogueStart', { id });
+    this.combat.fight.queued = false;
+    this.events.emit('dialogueStart', { id: def.id });
   }
 
   private updateDialogue(input: InputFrame): void {
@@ -371,10 +541,99 @@ export class World {
     const end = def.onEnd;
     if (end) {
       for (const f of end.setFlag ?? []) this.flags.add(f);
+      for (const g of end.give ?? []) this.give(g);
+      for (const g of end.take ?? []) this.party.take(g.item, g.n ?? 1);
+      for (const q of end.startQuest ?? []) this.startQuest(q);
+      for (const q of end.completeQuest ?? []) this.completeQuest(q);
+      if (end.heal) {
+        this.party.healAll();
+        this.toast('Health restored');
+      }
       if (end.goto) this.beginTransition(end.goto.map, end.goto.spawn);
     }
+    this.refreshQuests();
     this.events.emit('dialogueEnd', { id: def.id });
     if (end?.event) this.events.emit('event', { id: end.event });
+  }
+
+  // --------------------------------------------------------- items and quests
+
+  give(g: Grant): void {
+    const n = g.n ?? 1;
+    this.party.give(g.item, n);
+    const def = ITEMS[g.item];
+    if (def) this.toast(n > 1 ? `Got ${def.name} x${n}` : `Got ${def.name}`);
+    // Chips are worth using right away if the slot is empty.
+    if (def?.kind === 'chip' && def.slot && !this.party.chips[def.slot]) this.party.equipChip(g.item);
+    this.events.emit('event', { id: `got.${g.item}` });
+  }
+
+  startQuest(id: string): void {
+    const q = QUESTS[id];
+    if (!q || this.flags.has(`q.${id}.started`)) return;
+    this.flags.add(`q.${id}.started`);
+    for (const b of q.baseline ?? []) {
+      const [src, dst] = b.split(':') as [string, string];
+      this.counters[dst] = this.counters[src] ?? 0;
+    }
+    this.toast(`New quest: ${q.name}`);
+    this.events.emit('event', { id: `quest.start.${id}` });
+  }
+
+  completeQuest(id: string): void {
+    const q = QUESTS[id];
+    if (!q || this.flags.has(`q.${id}.done`)) return;
+    for (const t of q.take ?? []) this.party.take(t.item, t.n ?? 1);
+    for (const g of q.reward) this.give(g);
+    for (const lv of this.party.addXp(q.xp)) this.toast(`Level ${lv}! Everyone feels a little braver.`);
+    this.flags.add(`q.${id}.done`);
+    this.flags.delete(`q.${id}.ready`);
+    this.toast(`Quest complete: ${q.name}`);
+    this.events.emit('event', { id: `quest.done.${id}` });
+  }
+
+  /** Quest progress is derived from the pack and counters. Keep the flags dialogue reads in step. */
+  refreshQuests(): void {
+    const view = { flags: this.flags, counters: this.counters, count: (i: string) => this.party.count(i) };
+    for (const id of QUEST_ORDER) {
+      const st = questState(view, id);
+      if (st === 'ready') this.flags.add(`q.${id}.ready`);
+      else this.flags.delete(`q.${id}.ready`);
+    }
+  }
+
+  questLog(): Array<{ id: string; name: string; state: QuestState; summary: string; progress: string }> {
+    const view = { flags: this.flags, counters: this.counters, count: (i: string) => this.party.count(i) };
+    return QUEST_ORDER.map((id) => {
+      const q = QUESTS[id] as (typeof QUESTS)[string];
+      return { id, name: q.name, state: questState(view, id), summary: q.summary, progress: q.progress(view) };
+    }).filter((q) => q.state !== 'unknown');
+  }
+
+  private collectItems(): void {
+    const p = this.player;
+    for (const g of this.groundItems) {
+      if (this.flags.has(`got.${g.id}`)) continue;
+      if (g.needs && !this.flags.has(g.needs)) continue;
+      if (Math.hypot(g.x - p.x, g.y - (p.y - 6)) < 12) {
+        this.flags.add(`got.${g.id}`);
+        this.give({ item: g.item });
+        this.refreshQuests();
+      }
+    }
+  }
+
+  private checkTriggers(): void {
+    const feet = feetRect(this.player.x, this.player.y);
+    for (const t of this.mapDef.triggers ?? []) {
+      if (this.flags.has(t.once)) continue;
+      if (t.needs && !this.flags.has(t.needs)) continue;
+      if (rectsOverlap(feet, t.rect)) {
+        this.flags.add(t.once);
+        this.startDialogue(t.dialogue, null);
+        return;
+      }
+    }
   }
 
   // ------------------------------------------------------------ transitions
@@ -390,6 +649,7 @@ export class World {
   private checkExits(): void {
     const feet = feetRect(this.player.x, this.player.y);
     for (const e of this.mapDef.exits ?? []) {
+      if (e.needs && !this.flags.has(e.needs)) continue;
       if (rectsOverlap(feet, e.rect)) {
         this.beginTransition(e.to, e.spawn);
         return;
@@ -404,8 +664,11 @@ export class World {
       x: Math.round(this.player.x * 100) / 100,
       y: Math.round(this.player.y * 100) / 100,
       facing: this.player.facing,
-      flags: [...this.flags].sort(),
+      flags: [...this.flags].filter((f) => !f.endsWith('.ready')).sort(),
       rng: this.rng.getState(),
+      counters: { ...this.counters },
+      party: this.party.toSave(),
+      checkpoint: { ...this.checkpoint },
     };
   }
 
@@ -420,6 +683,10 @@ export class World {
     const spawn = (this.content.maps[map] as MapDef).spawns[0] as MapDef['spawns'][number];
     this.flags.clear();
     for (const f of s.flags) this.flags.add(f);
+    for (const k of Object.keys(this.counters)) delete this.counters[k];
+    Object.assign(this.counters, s.counters ?? {});
+    this.setParty(Party.fromSave(s.party));
+    if (s.checkpoint && this.content.maps[s.checkpoint.map]?.spawns.some((sp) => sp.id === s.checkpoint?.spawn)) this.checkpoint = { ...s.checkpoint };
     this.load(map, spawn.id);
     if (def && this.walkableAt(s.x, s.y)) {
       this.player.x = s.x;
@@ -433,14 +700,21 @@ export class World {
   }
 
   /** Props and entities in draw order (back to front). Presentation helper, pure. */
-  drawOrder(): Array<{ kind: 'prop'; prop: PlacedProp; y: number } | { kind: 'npc'; npc: Npc; y: number } | { kind: 'player'; y: number }> {
-    const list: Array<{ kind: 'prop'; prop: PlacedProp; y: number } | { kind: 'npc'; npc: Npc; y: number } | { kind: 'player'; y: number }> = [];
+  drawOrder(): DrawItem[] {
+    const list: DrawItem[] = [];
     for (const p of this.props) if (p.def.layer !== 'floor') list.push({ kind: 'prop', prop: p, y: p.sortY });
     for (const n of this.npcs) list.push({ kind: 'npc', npc: n, y: n.y });
+    for (const e of this.combat.enemies) if (!e.hidden) list.push({ kind: 'enemy', enemy: e, y: e.y });
     list.push({ kind: 'player', y: this.player.y });
     // Stable sort, ties keep insertion order (props before characters).
     return list.map((v, i) => ({ v, i })).sort((a, b) => a.v.y - b.v.y || a.i - b.i).map((o) => o.v);
   }
 }
+
+export type DrawItem =
+  | { kind: 'prop'; prop: PlacedProp; y: number }
+  | { kind: 'npc'; npc: Npc; y: number }
+  | { kind: 'enemy'; enemy: Enemy; y: number }
+  | { kind: 'player'; y: number };
 
 export { TILE };

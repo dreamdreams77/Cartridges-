@@ -21,6 +21,15 @@ export const LOOKS = {
     accent: ['#e0524d', '#a8303e'],
     accessories: ['scarf'],
   },
+  // The second hero: quick, curious, always carrying a notebook.
+  morrow: {
+    hair: ['#cfc4de', '#f4eef8', '#8a78a8'],
+    shirt: ['#58467a', '#8a78a8', '#3a2d52'],
+    pants: ['#2a3a7a', '#15101f'],
+    boots: '#5fd4d0',
+    accent: ['#5fd4d0', '#3a9cb4'],
+    accessories: ['scarf', 'cap'],
+  },
   mabel: {
     hair: ['#cfc4de', '#f4eef8', '#8a78a8'],
     shirt: ['#8a78a8', '#b8b4c8', '#58467a'],

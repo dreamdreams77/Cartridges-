@@ -30,6 +30,8 @@ export interface PropPlacement {
 
 export interface SpawnDef {
   id: string;
+  /** Coming here remembers it as the place to wake after a defeat. */
+  checkpoint?: boolean;
   /** Feet position in pixels. */
   x: number;
   y: number;
@@ -39,6 +41,8 @@ export interface SpawnDef {
 export interface ExitDef {
   id: string;
   rect: Rect;
+  /** Only open once this flag is set. */
+  needs?: string;
   to: string;
   spawn: string;
 }
@@ -46,7 +50,75 @@ export interface ExitDef {
 export interface InteractDef {
   id: string;
   rect: Rect;
+  /** Plain text to read. Use `choices` when the words depend on what has happened. */
+  dialogue?: string;
+  choices?: DialogueChoice[];
+}
+
+/** Something you can be given: an item, or several. */
+export interface Grant {
+  item: string;
+  n?: number;
+}
+
+export interface EnemySpawn {
+  type: string;
+  x: number;
+  y: number;
+  /** Stable name for one-off creatures; defeating one is remembered. */
+  uid?: string;
+  /** Part of an encounter room; clearing the room is remembered. */
+  room?: string;
+}
+
+export interface DoorDef {
+  id: string;
+  /** Top-left in pixels. */
+  x: number;
+  y: number;
+  /** Prop art when shut and when open. */
+  closed: string;
+  open: string;
+  /** Solid footprint relative to the top-left, while shut. */
+  solid: Rect;
+  /** The flag that opens it. */
+  openFlag: string;
+}
+
+export interface ChestDef {
+  id: string;
+  x: number;
+  y: number;
+  give: Grant[];
+  /** What the note says when you open it. */
+  text: string;
+}
+
+export interface LampDef {
+  id: string;
+  x: number;
+  y: number;
+  /** The spawn you wake at after a defeat. */
+  spawn: string;
+}
+
+export interface PickupDef {
+  id: string;
+  x: number;
+  y: number;
+  item: string;
+  /** Only present once this flag is set. */
+  needs?: string;
+}
+
+export interface TriggerDef {
+  id: string;
+  rect: Rect;
   dialogue: string;
+  /** Runs once, remembered by this flag. */
+  once: string;
+  /** Only fires if this flag is set. */
+  needs?: string;
 }
 
 export interface NpcPlacement {
@@ -68,6 +140,16 @@ export interface MapDef {
   /** Optional solid tile layer, walls and the like. '.' is empty. */
   objects?: string[];
   props: PropPlacement[];
+  /** No fighting here, and the party heals on arrival. */
+  safe?: boolean;
+  /** Dark room: you only see around yourself unless you carry the Lantern Patch. */
+  dark?: boolean;
+  enemies?: EnemySpawn[];
+  doors?: DoorDef[];
+  chests?: ChestDef[];
+  lamps?: LampDef[];
+  pickups?: PickupDef[];
+  triggers?: TriggerDef[];
   /** Invisible solid rectangles in pixels, for map edges and anything the tile layer can't express. */
   blocks?: Rect[];
   npcs?: NpcPlacement[];
@@ -108,6 +190,12 @@ export interface DialogueDef {
   lines: DialogueLine[];
   onEnd?: {
     setFlag?: string[];
+    give?: Grant[];
+    take?: Grant[];
+    startQuest?: string[];
+    completeQuest?: string[];
+    /** Heal everyone and remember this place as where to wake after a defeat. */
+    heal?: boolean;
     goto?: { map: string; spawn: string };
     event?: string;
   };

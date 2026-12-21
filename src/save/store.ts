@@ -1,4 +1,5 @@
 import type { Dir } from '../core/types';
+import type { PartySave } from '../combat/party';
 
 /**
  * Saves. Browsers can lose localStorage (private mode, storage pressure,
@@ -13,7 +14,7 @@ import type { Dir } from '../core/types';
  * No DOM here: it takes anything that looks like Storage, so tests use a Map.
  */
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 export const SLOT_COUNT = 3;
 
 export interface WorldSave {
@@ -23,6 +24,10 @@ export interface WorldSave {
   facing: Dir;
   flags: string[];
   rng: number;
+  /** Added in save version 2. Older saves simply start with a fresh party. */
+  counters?: Record<string, number>;
+  party?: PartySave;
+  checkpoint?: { map: string; spawn: string };
 }
 
 export interface SaveData {
@@ -78,7 +83,8 @@ const DIRS: readonly string[] = ['up', 'down', 'left', 'right'];
 
 /** Old saves are upgraded one version at a time. Add a step here whenever SAVE_VERSION goes up. */
 const MIGRATIONS: Record<number, (d: Record<string, unknown>) => Record<string, unknown>> = {
-  // 1 -> 2 would go here.
+  // 1 -> 2: the world gained a party, counters and a checkpoint. All optional, so nothing to rewrite.
+  1: (d) => d,
 };
 
 function validate(d: unknown): d is SaveData {
