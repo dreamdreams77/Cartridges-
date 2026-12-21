@@ -44,6 +44,8 @@ export class Screen {
   private readonly out: CanvasRenderingContext2D;
   mode: ScaleMode = 'auto';
   layout: Layout;
+  /** Called after every resize, so overlays can follow. */
+  onResize: ((l: Layout) => void) | null = null;
 
   constructor(readonly canvas: HTMLCanvasElement) {
     this.back = document.createElement('canvas');
@@ -78,6 +80,7 @@ export class Screen {
     this.canvas.style.width = `${cssW}px`;
     this.canvas.style.height = `${cssH}px`;
     this.out.imageSmoothingEnabled = false;
+    this.onResize?.(this.layout);
   }
 
   /** Copy the back buffer to the screen. */

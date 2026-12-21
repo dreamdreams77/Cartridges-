@@ -16,10 +16,14 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "shot": "node tools/shot.mjs",
-    "build:single": "tsc --noEmit && vite build --mode single && node tools/singlefile.mjs"
+    "build:single": "tsc --noEmit && vite build --mode single && node tools/singlefile.mjs",
+    "check:maps": "tsx tools/scripts/check-maps.ts",
+    "balance": "tsx tools/scripts/balance-bot.ts",
+    "ci": "npm run typecheck && npm test && npm run check:maps && npm run build && npm run build:single"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"

@@ -13,16 +13,18 @@ export interface Settings {
   textSpeed: 'slow' | 'normal' | 'fast';
   /** No screen shake and no full-screen flashes. */
   calm: boolean;
-  /** Draw a subtle scanline pass over the picture. */
-  scanlines: boolean;
+  /** How the picture is drawn: crisp pixels, faint scanlines, or the full CRT filter. */
+  display: 'clean' | 'scanlines' | 'crt';
 }
+
+export const DISPLAY_MODES = ['clean', 'scanlines', 'crt'] as const;
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
   music: 0.6,
   sfx: 0.8,
   textSpeed: 'normal',
   calm: false,
-  scanlines: false,
+  display: 'clean',
 };
 
 export const TEXT_SPEED: Record<Settings['textSpeed'], number> = { slow: 0.3, normal: 0.5, fast: 1.2 };
@@ -30,6 +32,13 @@ export const TEXT_SPEED: Record<Settings['textSpeed'], number> = { slow: 0.3, no
 const KEY = 'cz.settings';
 
 const clamp01 = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : d);
+
+/** Reads `display`, and upgrades the older on/off `scanlines` option. */
+function display(o: Record<string, unknown>): Settings['display'] {
+  const d = o['display'];
+  if (d === 'clean' || d === 'scanlines' || d === 'crt') return d;
+  return o['scanlines'] === true ? 'scanlines' : DEFAULT_SETTINGS.display;
+}
 
 export function sanitize(raw: unknown): Settings {
   const o = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
@@ -39,7 +48,7 @@ export function sanitize(raw: unknown): Settings {
     sfx: clamp01(o['sfx'], DEFAULT_SETTINGS.sfx),
     textSpeed: ts === 'slow' || ts === 'fast' || ts === 'normal' ? ts : DEFAULT_SETTINGS.textSpeed,
     calm: typeof o['calm'] === 'boolean' ? o['calm'] : DEFAULT_SETTINGS.calm,
-    scanlines: typeof o['scanlines'] === 'boolean' ? o['scanlines'] : DEFAULT_SETTINGS.scanlines,
+    display: display(o),
   };
 }
 

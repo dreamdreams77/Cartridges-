@@ -3,12 +3,14 @@ import { HEROES } from '../combat/heroes';
 import type { HeroId } from '../combat/party';
 import { ITEMS, type ItemDef } from '../content/items';
 import { isPressed, type InputFrame } from '../input/actions';
-import { formatPlayTime } from '../save/store';
+import { DISPLAY_MODES } from '../core/settings';
+import { decode, formatPlayTime, type SaveData } from '../save/store';
 import type { Drawable, Gfx } from '../render/gfx';
 import type { World } from '../world/world';
 import type { Game } from '../game';
 import type { Scene } from './scene';
 import { TitleScene } from './title';
+import { WorldScene } from './world';
 
 const TABS = ['PARTY', 'CHIPS', 'QUESTS', 'OPTIONS'] as const;
 type Tab = (typeof TABS)[number];
@@ -42,6 +44,7 @@ export class PauseMenu implements Scene {
   private notice = '';
   private noticeT = 0;
   private confirmQuit = false;
+  private pendingImport: SaveData | null = null;
 
   constructor(
     private readonly world: World,
@@ -51,6 +54,37 @@ export class PauseMenu implements Scene {
   enter(game: Game): void {
     game.touch.setLayout('full');
     game.audio.sfx('confirm');
+  }
+
+  private resetConfirms(): void {
+    this.confirmQuit = false;
+    this.pendingImport = null;
+  }
+
+  /** Read a save pasted from the clipboard. Asks twice, because loading replaces what is in the slot. */
+  private importFromClipboard(game: Game): void {
+    if (this.pendingImport) {
+      const r = game.saves.write(0, this.pendingImport);
+      if (!r.ok) return this.say(r.error);
+      const data = this.pendingImport;
+      this.pendingImport = null;
+      game.audio.sfx('confirm');
+      game.scenes.replace(new WorldScene({ save: data }));
+      return;
+    }
+    if (!navigator.clipboard?.readText) return this.say('This browser cannot paste. Try Chrome or Edge.');
+    navigator.clipboard.readText().then(
+      (text) => {
+        const d = decode(text.trim());
+        if (!d.ok) {
+          const why = { unreadable: 'The clipboard does not hold a Cartridge Zero save.', checksum: 'That save is damaged.', newer: 'That save is from a newer version.', invalid: 'That save is incomplete.' }[d.reason];
+          return this.say(why);
+        }
+        this.pendingImport = d.data;
+        this.say(`Found a save: ${formatPlayTime(d.data.playTicks)} played. Press again to load it.`);
+      },
+      () => this.say('The browser would not let me read the clipboard.'),
+    );
   }
 
   private say(text: string): void {
@@ -166,11 +200,11 @@ export class PauseMenu implements Scene {
         },
       },
       {
-        label: 'Scanlines',
-        value: s.scanlines ? 'ON' : 'off',
-        blurb: 'A faint CRT look over the picture.',
-        act: () => {
-          s.scanlines = !s.scanlines;
+        label: 'Display',
+        value: s.display === 'crt' && !game.crt.supported ? 'crt (unavailable)' : s.display,
+        blurb: 'clean: crisp pixels. scanlines: a faint line pass. crt: curve, glow and phosphor (needs WebGL).',
+        act: (d) => {
+          s.display = this.cycle([...DISPLAY_MODES], s.display, d || 1);
           game.applySettings();
         },
       },
@@ -185,7 +219,18 @@ export class PauseMenu implements Scene {
         },
       },
       {
-        label: this.confirmQuit ? 'Really quit to title? Press again' : 'Quit to title',
+        label: this.pendingImport ? 'Press again to load it' : 'Load save from clipboard',
+        blurb: 'Paste a copied save here. It replaces the one in the slot.',
+        act: () => this.importFromClipboard(game),
+      },
+      {
+        label: 'Controller',
+        value: game.pad.connected ? 'connected' : 'press a button',
+        blurb: 'A confirms and attacks, B cancels and dodges, X guards, Y chip, bumpers swap heroes, triggers special.',
+        dim: !game.pad.connected,
+      },
+      {
+        label: this.confirmQuit ? 'Press again to quit' : 'Quit to title',
         blurb: 'Your progress is saved automatically as you play.',
         act: () => {
           if (!this.confirmQuit) {
@@ -225,7 +270,7 @@ export class PauseMenu implements Scene {
     const move = (d: number): void => {
       this.tab = (this.tab + d + TABS.length) % TABS.length;
       this.cursor = 0;
-      this.confirmQuit = false;
+      this.resetConfirms();
       game.audio.sfx('move');
     };
     if (isPressed(input, 'next') || (tabOnly && isPressed(input, 'right') && TABS[this.tab] === 'QUESTS')) move(1);
@@ -235,12 +280,12 @@ export class PauseMenu implements Scene {
     this.cursor = Math.min(this.cursor, Math.max(0, rows.length - 1));
     if (isPressed(input, 'down')) {
       this.cursor = (this.cursor + 1) % rows.length;
-      this.confirmQuit = false;
+      this.resetConfirms();
       game.audio.sfx('move');
     }
     if (isPressed(input, 'up')) {
       this.cursor = (this.cursor + rows.length - 1) % rows.length;
-      this.confirmQuit = false;
+      this.resetConfirms();
       game.audio.sfx('move');
     }
     const row = rows[this.cursor];

@@ -90,7 +90,8 @@ try {
     page.on('pageerror', (e) => problems.push(`[${vp.name}] pageerror: ${e.message}`));
     page.on('console', (m) => {
       if (m.type() === 'error') problems.push(`[${vp.name}] console.error: ${m.text()}`);
-      if (m.type() === 'warning') problems.push(`[${vp.name}] console.warn: ${m.text()}`);
+      // Chromium's GPU driver notes a stall when a script reads WebGL pixels back (the CRT check does, on purpose).
+      if (m.type() === 'warning' && !m.text().includes('GPU stall due to ReadPixels')) problems.push(`[${vp.name}] console.warn: ${m.text()}`);
     });
     await page.goto(`http://127.0.0.1:${port}/`);
     await page.waitForFunction(() => Boolean(window.__game), null, { timeout: 5000 });

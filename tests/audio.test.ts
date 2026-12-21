@@ -75,8 +75,17 @@ describe('settings', () => {
     expect(s.sfx).toBe(DEFAULT_SETTINGS.sfx);
     expect(s.textSpeed).toBe('normal');
     expect(s.calm).toBe(false);
+    expect(s.display).toBe('clean');
     const kv = new MemoryKV();
     kv.setItem('cz.settings', '{not json');
     expect(loadSettings(kv)).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it('reads the display mode, and upgrades the older scanlines on/off option', () => {
+    expect(sanitize({ display: 'crt' }).display).toBe('crt');
+    expect(sanitize({ display: 'plasma' }).display).toBe('clean');
+    expect(sanitize({ scanlines: true }).display).toBe('scanlines');
+    expect(sanitize({ scanlines: false }).display).toBe('clean');
+    expect(sanitize({ scanlines: true, display: 'crt' }).display).toBe('crt');
   });
 });
