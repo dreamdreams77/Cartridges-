@@ -223,4 +223,23 @@ describe('Chapter 1 story flow', () => {
     expect(back.party.living).toEqual(['rook', 'morrow']);
     expect(back.questLog().find((q) => q.id === 'names')?.progress).toBe('Name Fragments 2 of 3');
   });
+
+  it("the secret shelf stays a plain gap until the chapter is done, then opens into the Developer's Room and back", () => {
+    const w = world('rootbound_library', 'entrance');
+    w.flags.add('room.hall.clear');
+    expect(useAt(w, 124, 150, 'up')).toBe('lib_gap');
+    expect(w.mapDef.id).toBe('rootbound_library');
+    w.flags.add('chapter1.done');
+    expect(useAt(w, 124, 150, 'up')).toBe('lib_gap_secret');
+    for (let i = 0; i < 120 && w.mapDef.id !== 'developers_room'; i++) w.update(idle);
+    expect(w.mapDef.id).toBe('developers_room');
+    for (let i = 0; i < 120 && w.state !== 'play'; i++) w.update(idle);
+    // the dedication on the TV reads from the editable gift file
+    expect(useAt(w, 160, 102, 'up')).toBe('dev_dedication');
+    // and the way out leads back to the library
+    w.player.x = 160;
+    w.player.y = 184;
+    for (let i = 0; i < 120 && w.mapDef.id !== 'rootbound_library'; i++) w.update(idle);
+    expect(w.mapDef.id).toBe('rootbound_library');
+  });
 });

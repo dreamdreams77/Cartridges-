@@ -15,6 +15,7 @@ import { drawCallout, drawHud } from '../ui/hud';
 import { World, walkFrame, type Npc, type PlacedProp } from '../world/world';
 import type { Game } from '../game';
 import type { Scene } from './scene';
+import { EndingScene } from './ending';
 
 const frameOf = (a: AnimatedDrawable, tick: number): Drawable => a.frames[a.speed > 0 ? Math.floor(tick / a.speed) % a.frames.length : 0] as Drawable;
 
@@ -59,6 +60,10 @@ export class WorldScene implements Scene {
     this.world.events.on('mapLoaded', () => this.save());
     this.world.events.on('dialogueEnd', () => this.save());
     this.world.combat.events.on('event', (e) => this.onCombat(e));
+    this.world.events.on('event', (e) => {
+      if (e.id === 'chapter1_end') game.scenes.push(new EndingScene());
+      else if (e.id === 'show_credits') game.scenes.push(new EndingScene({ replay: true }));
+    });
     this.save();
   }
 

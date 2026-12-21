@@ -107,6 +107,7 @@ export const ROOTBOUND_LIBRARY: MapDef = {
     { id: 'entrance', x: 224, y: 660, facing: 'up' },
     { id: 'from_annex', x: 104, y: 604, facing: 'right' },
     { id: 'from_hollow', x: 224, y: 80, facing: 'down' },
+    { id: 'from_secret', x: 124, y: 152, facing: 'down' },
     { id: 'lobby_lamp', x: 168, y: 600, facing: 'down', checkpoint: true },
   ],
   exits: [
@@ -133,7 +134,11 @@ export const ROOTBOUND_LIBRARY: MapDef = {
         { id: 'keydoor_locked' },
       ],
     },
-    { id: 'gap', rect: { x: 100, y: 142, w: 48, h: 22 }, dialogue: 'lib_gap' },
+    {
+      id: 'gap',
+      rect: { x: 100, y: 118, w: 48, h: 18 },
+      choices: [{ id: 'lib_gap_secret', if: 'chapter1.done' }, { id: 'lib_gap' }],
+    },
     { id: 'desk', rect: { x: 300, y: 336, w: 40, h: 22 }, dialogue: 'lib_desk' },
   ],
 };

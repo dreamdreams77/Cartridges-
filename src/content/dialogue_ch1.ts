@@ -1,4 +1,5 @@
 import type { DialogueDef } from '../world/types';
+import { dedicationLines } from './gift';
 
 /**
  * Chapter 1 conversations: the new people, the quest hand-ins, the library,
@@ -270,6 +271,54 @@ const list: DialogueDef[] = [
   { id: 'keydoor_open', lines: [{ text: 'The doors stand open. The air beyond smells of rain on old paper.' }] },
 
   // --------------------------------------------------------- the annex
+
+
+  // --------------------------------------------------------- the secret
+  {
+    id: 'lib_gap_secret',
+    lines: [
+      { text: 'You reach into the book-shaped gap, and your hand finds a small brass catch.' },
+      { text: 'The whole shelf swings inward on a hinge, and warm lamplight spills out. It smells like coffee and old cartridges.' },
+    ],
+    onEnd: { goto: { map: 'developers_room', spawn: 'arrival' } },
+  },
+  {
+    id: 'dev_desk',
+    lines: [
+      { text: 'A desk with a lit monitor. A note on it, in no particular handwriting:' },
+      { text: 'This was made quickly, by hand, as a present. Every tile, every enemy, every line of the Stag.' },
+      { text: 'If something is wrong, it is a bug and not the plan. The plan was always to make you smile.' },
+    ],
+  },
+  { id: 'dev_dedication', lines: dedicationLines().filter((l) => l !== '').map((text) => ({ text })) },
+  {
+    id: 'dev_credits',
+    lines: [{ text: 'The arcade cabinet has one game on it. It is this one. The attract mode is the credits.' }],
+    onEnd: { event: 'show_credits' },
+  },
+  {
+    id: 'dev_boxes',
+    lines: [
+      { text: 'A box labelled CUT FOR TIME, and then, underneath, in a different pen, FOR NOW.' },
+      { text: 'Inside: a clock tower, a salt flat, four more heroes, and a theme tune someone is still humming.' },
+      { text: 'They are not lost. They are next chapter.' },
+    ],
+  },
+  {
+    id: 'dev_shelf',
+    lines: [
+      { text: 'Cartridges, dozens of them, every label blank. One slot in the middle is empty.' },
+      { text: 'The dust around it is the exact shape of the game you are standing inside.' },
+    ],
+  },
+  {
+    id: 'dev_poster',
+    lines: [
+      { text: 'A poster of a deer with a flank of pink and black checks. Underneath: THE FORGOTTEN STAG. DO NOT FEED.' },
+      { text: 'Somebody has added in marker: it was only ever trying to guard something.' },
+    ],
+  },
+  { id: 'dev_plant', lines: [{ text: 'A plant that has been watered. Whoever works here, they did not forget this one.' }] },
 
   // --------------------------------------------------------- the Stag
   {
