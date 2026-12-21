@@ -25,6 +25,12 @@ export class SceneStack {
     return this.stack.length;
   }
 
+  /** The topmost scene of a given kind, wherever it sits in the stack. */
+  find<T extends Scene>(kind: abstract new (...args: never[]) => T): T | undefined {
+    for (let i = this.stack.length - 1; i >= 0; i--) if (this.stack[i] instanceof kind) return this.stack[i] as T;
+    return undefined;
+  }
+
   push(s: Scene): void {
     this.stack.push(s);
     s.enter?.(this.game);

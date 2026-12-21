@@ -10,6 +10,8 @@ import { SceneStack, type Scene } from './scenes/scene';
 import { MemoryKV, SaveStore } from './save/store';
 import { AudioEngine } from './audio/engine';
 import { loadSettings, saveSettings, type Settings } from './core/settings';
+import { emptyFrame, type InputFrame } from './input/actions';
+import { Recorder, unpackFrame, type Recording } from './dev/replay';
 
 /**
  * Owns the canvas, input, scene stack and the fixed-step loop. Everything the
@@ -27,6 +29,10 @@ export class Game {
   readonly audio: AudioEngine;
   private readonly kv: Storage | undefined;
   bindings: KeyBindings;
+  /** Developer console: captures the inputs the simulation sees. */
+  readonly recorder = new Recorder();
+  /** When set, these frames drive the simulation instead of the player (replays). */
+  private feed: { frames: Recording['frames']; i: number; done: () => void } | null = null;
   /** Simulation steps since boot. */
   frame = 0;
   debug = false;
@@ -93,9 +99,34 @@ export class Game {
     this.running = false;
   }
 
+  /** Drive the simulation from recorded frames until they run out. Real input is ignored meanwhile. */
+  playFrames(frames: Recording['frames'], done: () => void = () => {}): void {
+    this.input.releaseAll();
+    this.feed = { frames, i: 0, done };
+  }
+
+  get replaying(): boolean {
+    return this.feed !== null;
+  }
+
+  private nextInput(): InputFrame {
+    const feed = this.feed;
+    if (!feed) {
+      const f = this.input.snapshot();
+      this.recorder.push(f);
+      return f;
+    }
+    const raw = feed.frames[feed.i++];
+    if (feed.i >= feed.frames.length) {
+      this.feed = null;
+      feed.done();
+    }
+    return raw ? unpackFrame(raw) : emptyFrame();
+  }
+
   private step(): void {
     this.frame++;
-    this.scenes.update(this.input.snapshot());
+    this.scenes.update(this.nextInput());
   }
 
   private render(dt: number): void {
