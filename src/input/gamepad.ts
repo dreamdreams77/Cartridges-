@@ -57,6 +57,8 @@ export class GamepadPoller {
   constructor(
     private readonly input: InputManager,
     private readonly read: () => ReadonlyArray<PadState | null | undefined> = () => (typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : []),
+    /** Called when a button or the stick is used, so the game can switch off touch-only assists. */
+    private readonly onUse?: () => void,
   ) {}
 
   poll(): void {
@@ -66,6 +68,7 @@ export class GamepadPoller {
     for (const a of now.held) if (!this.held.has(a)) this.input.press(a);
     for (const a of this.held) if (!now.held.has(a)) this.input.release(a);
     this.held = new Set(now.held);
+    if (now.held.size > 0 || now.stick.x !== 0 || now.stick.y !== 0) this.onUse?.();
     // Only touch the stick while the pad is using it, so a phone's on-screen stick keeps working.
     const moving = now.stick.x !== 0 || now.stick.y !== 0;
     if (moving || this.stickActive) this.input.setStick(now.stick.x, now.stick.y);

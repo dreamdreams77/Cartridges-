@@ -73,7 +73,7 @@ export function drawHud(g: Gfx, assets: Assets, s: HudState): void {
     portrait(g, s.idle(other), ox, oy, true);
     const ofrac = party.hp(other) / party.stats(other).maxHp;
     bar(g, ox + 20, oy + 6, 24, 3, ofrac, '#a8303e', '#3a2d52');
-    g.text(party.hp(other) <= 0 ? 'Down' : 'Q/R', ox + 20, oy + 10, '#8a78a8');
+    g.text(party.hp(other) <= 0 ? 'Down' : s.touch ? '< >' : 'Q/R', ox + 20, oy + 10, '#8a78a8');
   }
 
   // ------------------------------------------------------------- team meter

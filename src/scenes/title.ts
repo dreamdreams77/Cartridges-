@@ -27,7 +27,18 @@ export class TitleScene implements Scene {
   enter(game: Game): void {
     this.cart = toDrawable(parsePixels(cartridge(), MASTER, 'cartridge'));
     this.refresh(game);
+    game.touch.setLayout('basic');
     game.audio.music('title');
+  }
+
+  /** Tapping an entry picks it and does it. Taps elsewhere do nothing, so nothing starts by accident. */
+  onTap(game: Game, x: number, y: number): void {
+    const top = 118;
+    const i = Math.floor((y - top + 3) / 14);
+    if (i < 0 || i >= this.items.length || Math.abs(x - SCREEN_W / 2) > 90) return;
+    if (i * 14 + top - 3 > y || y > i * 14 + top + 11) return;
+    this.index = i;
+    game.input.pulse('confirm');
   }
 
   private refresh(game: Game): void {

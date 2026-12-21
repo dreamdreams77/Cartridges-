@@ -149,6 +149,17 @@ const norm = (x: number, y: number): Vec => {
   return l < 1e-6 ? { x: 0, y: 1 } : { x: x / l, y: y / l };
 };
 
+/** The area a melee swing covers from a hero standing at `p` facing `facing`. Shared with the touch layer, which uses it to decide when a tapped enemy is close enough to swing at. */
+export function meleeBox(p: { x: number; y: number }, facing: Dir, step: Pick<MeleeStep, 'reach' | 'width'>): Rect {
+  const v = DIR_VEC[facing];
+  const horizontal = v.x !== 0;
+  const w = horizontal ? step.reach : step.width;
+  const h = horizontal ? step.width : step.reach;
+  const cx = p.x + v.x * (step.reach / 2 + 3);
+  const cy = p.y - 9 + v.y * (step.reach / 2 + 3);
+  return { x: cx - w / 2, y: cy - h / 2, w, h };
+}
+
 export function hurtbox(e: { x: number; y: number }, w: number, h: number): Rect {
   return { x: e.x - w / 2, y: e.y - h, w, h };
 }
@@ -168,6 +179,10 @@ function circleHitsRect(cx: number, cy: number, r: number, b: Rect): boolean {
  * projectiles and hazards. Everything is counted in simulation ticks and uses
  * the world's seeded random numbers, so a fight replays identically.
  */
+/** How far touch aim assist looks for an enemy to turn toward, in pixels. */
+export const ASSIST_MELEE = 40;
+export const ASSIST_RANGED = 130;
+
 export class Combat {
   readonly events = new EventBus<{ event: CombatEvent }>();
   enemies: Enemy[] = [];
@@ -317,6 +332,26 @@ export class Combat {
 
   // --------------------------------------------------------------- player
 
+  /**
+   * Touch aim assist. Only when the frame says so and no direction is held: the direction to the
+   * nearest live enemy within `radius`, else null. Reads state, changes nothing.
+   */
+  private assistAim(input: InputFrame | null, radius: number): Vec | null {
+    if (!input?.assist || input.move.x !== 0 || input.move.y !== 0) return null;
+    const p = this.host.player;
+    let best: Enemy | null = null;
+    let bd = radius;
+    for (const e of this.enemies) {
+      if (e.dead || e.hidden) continue;
+      const d = Math.hypot(e.x - p.x, e.y - p.y);
+      if (d < bd) {
+        bd = d;
+        best = e;
+      }
+    }
+    return best ? norm(best.x - p.x, best.y - p.y) : null;
+  }
+
   private startMelee(step: number, input: InputFrame | null): void {
     const f = this.fight;
     const p = this.host.player;
@@ -327,6 +362,10 @@ export class Combat {
     f.hitDone = false;
     f.hits.clear();
     if (input && (input.move.x !== 0 || input.move.y !== 0)) p.facing = dirFromVec(input.move.x, input.move.y, p.facing);
+    else {
+      const aim = this.assistAim(input, ASSIST_MELEE);
+      if (aim) p.facing = dirFromVec(aim.x, aim.y, p.facing);
+    }
     this.emit({ type: 'swing', hero: this.hero.id, step });
   }
 
@@ -339,9 +378,13 @@ export class Combat {
     f.hitDone = false;
     f.queued = false;
     const m = input.move;
+    const aim = this.assistAim(input, ASSIST_RANGED);
     if (m.x !== 0 || m.y !== 0) {
       p.facing = dirFromVec(m.x, m.y, p.facing);
       f.shotDir = norm(m.x, m.y);
+    } else if (aim) {
+      p.facing = dirFromVec(aim.x, aim.y, p.facing);
+      f.shotDir = aim;
     } else {
       const v = DIR_VEC[p.facing];
       f.shotDir = { x: v.x, y: v.y };
@@ -353,14 +396,7 @@ export class Combat {
   }
 
   private meleeRect(step: MeleeStep): Rect {
-    const p = this.host.player;
-    const v = DIR_VEC[p.facing];
-    const horizontal = v.x !== 0;
-    const w = horizontal ? step.reach : step.width;
-    const h = horizontal ? step.width : step.reach;
-    const cx = p.x + v.x * (step.reach / 2 + 3);
-    const cy = p.y - 9 + v.y * (step.reach / 2 + 3);
-    return { x: cx - w / 2, y: cy - h / 2, w, h };
+    return meleeBox(this.host.player, this.host.player.facing, step);
   }
 
   private updatePlayer(input: InputFrame): void {

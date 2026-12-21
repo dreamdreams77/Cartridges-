@@ -7,6 +7,9 @@ import { feetRect, moveEntity, type Mover } from './collision';
 import { DialogueRunner } from './dialogue';
 import type { WorldSave } from '../save/store';
 import { Combat, type CombatHost, type Enemy } from '../combat/combat';
+
+/** With touch assist on, an enemy this close makes A attack instead of talk. */
+export const ASSIST_TALK_RADIUS = 72;
 import { Party } from '../combat/party';
 import { QUESTS, QUEST_ORDER, questState, type QuestState } from '../content/quests';
 import { ITEMS } from '../content/items';
@@ -357,7 +360,9 @@ export class World implements CombatHost {
 
   private updatePlay(input: InputFrame): void {
     // Talking wins over attacking, so the A button on a phone does the sensible thing.
-    const talked = this.combat.fight.state === 'free' && this.updateInteraction(input);
+    // With touch assist on, A prefers attacking when an enemy is close, so one button can do both jobs.
+    const preferAttack = !!input.assist && isPressed(input, 'attack') && this.hostileWithin(ASSIST_TALK_RADIUS);
+    const talked = this.combat.fight.state === 'free' && !preferAttack && this.updateInteraction(input);
     if (!talked) this.combat.update(input);
     if (this.state !== 'play') return;
     this.updateNpcs();
@@ -366,6 +371,36 @@ export class World implements CombatHost {
     this.collectItems();
     if (this.tick % 15 === 0) this.refreshQuests();
     this.syncDynamicProps();
+  }
+
+  /** True if a live, visible enemy is within `r` pixels of the player. */
+  hostileWithin(r: number): boolean {
+    return this.combat.enemies.some((e) => !e.dead && !e.hidden && Math.hypot(e.x - this.player.x, e.y - this.player.y) <= r);
+  }
+
+  /** What pressing confirm would start right now, or null. Read-only; the touch layer uses it to know when it has arrived. */
+  currentTarget(): { kind: 'npc' | 'interact' | 'chest' | 'lamp'; id: string } | null {
+    const t = this.findTarget();
+    if (!t) return null;
+    switch (t.kind) {
+      case 'npc':
+        return { kind: 'npc', id: t.npc.id };
+      case 'interact':
+        return { kind: 'interact', id: t.def.id };
+      case 'chest':
+        return { kind: 'chest', id: t.def.id };
+      case 'lamp':
+        return { kind: 'lamp', id: t.def.id };
+    }
+  }
+
+  /** Everything on this map that confirm can open, as rectangles. The touch layer uses it to pick what a tap means. */
+  interactRects(): Array<{ kind: 'interact' | 'chest' | 'lamp'; id: string; rect: Rect }> {
+    const out: Array<{ kind: 'interact' | 'chest' | 'lamp'; id: string; rect: Rect }> = [];
+    for (const i of this.mapDef.interacts ?? []) out.push({ kind: 'interact', id: i.id, rect: i.rect });
+    for (const c of this.mapDef.chests ?? []) out.push({ kind: 'chest', id: c.id, rect: this.chestRect(c) });
+    for (const l of this.mapDef.lamps ?? []) out.push({ kind: 'lamp', id: l.id, rect: { x: l.x - 2, y: l.y + 14, w: 20, h: 20 } });
+    return out;
   }
 
   private onGameOver(): void {

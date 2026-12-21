@@ -10,6 +10,7 @@ export class InputManager {
   /** Presses that happened since the last snapshot, even if already released. */
   private tapped = 0;
   private stick = { x: 0, y: 0 };
+  private assist = false;
 
   press(a: Action): void {
     const b = bitOf(a);
@@ -24,6 +25,17 @@ export class InputManager {
   releaseAll(): void {
     this.held = 0;
     this.stick = { x: 0, y: 0 };
+  }
+
+  /** Touch aim assist on or off. Not cleared by releaseAll: it is a setting, not a held button. */
+  setAssist(on: boolean): void {
+    this.assist = on;
+  }
+
+  /** A press that is released again at once, for taps. Still counts as one press for a step. */
+  pulse(a: Action): void {
+    this.press(a);
+    this.release(a);
   }
 
   /** Analog movement, each axis in [-1, 1]. Pass 0,0 to clear. */
@@ -58,6 +70,6 @@ export class InputManager {
     const keyMove = moveFromMask(held);
     const stickLen = Math.hypot(this.stick.x, this.stick.y);
     const move = stickLen > 0 ? { x: this.stick.x, y: this.stick.y } : keyMove;
-    return { move, held, pressed, released };
+    return this.assist ? { move, held, pressed, released, assist: true } : { move, held, pressed, released };
   }
 }

@@ -10,6 +10,8 @@ export interface Scene {
   /** Called once per fixed simulation step, only for the top scene. */
   update(game: Game, input: InputFrame): void;
   render(game: Game, g: Gfx): void;
+  /** A quick finger tap, in game pixels (0..320, 0..180). Scenes without this treat a tap as confirm. */
+  onTap?(game: Game, x: number, y: number): void;
 }
 
 export class SceneStack {

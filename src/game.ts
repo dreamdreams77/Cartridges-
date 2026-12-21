@@ -6,6 +6,7 @@ import { CrtFilter } from './render/crt';
 import { InputManager } from './input/manager';
 import { attachKeyboard } from './input/keyboard';
 import { attachTouch, type TouchHandle } from './input/touch';
+import type { TouchWorld } from './input/touchmodel';
 import { GamepadPoller } from './input/gamepad';
 import { loadBindings, type KeyBindings } from './input/bindings';
 import { SceneStack, type Scene } from './scenes/scene';
@@ -28,6 +29,10 @@ export class Game {
   readonly scenes: SceneStack;
   readonly touch: TouchHandle;
   readonly pad: GamepadPoller;
+  /** Set by the world scene so touch taps can find people and enemies. Null elsewhere. */
+  touchWorld: TouchWorld | null = null;
+  /** True from a finger touch until a key or pad button is used. Drives touch hints and aim assist. */
+  usingTouch = false;
   readonly saves: SaveStore;
   readonly settings: Settings;
   readonly audio: AudioEngine;
@@ -51,7 +56,10 @@ export class Game {
   constructor(canvas: HTMLCanvasElement, overlayRoot: HTMLElement) {
     this.screen = new Screen(canvas);
     this.crt = new CrtFilter(overlayRoot);
-    this.screen.onResize = (l) => this.crt.resize(l.backingW, l.backingH, l.cssW, l.cssH);
+    this.screen.onResize = (l) => {
+      this.crt.resize(l.backingW, l.backingH, l.cssW, l.cssH);
+      this.touch?.relayout();
+    };
     this.crt.resize(this.screen.layout.backingW, this.screen.layout.backingH, this.screen.layout.cssW, this.screen.layout.cssH);
     this.gfx = new Gfx(this.screen.ctx, this.font);
     this.scenes = new SceneStack(this);
@@ -68,11 +76,22 @@ export class Game {
     // Browsers keep sound off until the first real tap or key press.
     const unlock = (): void => this.audio.unlock();
     for (const ev of ['keydown', 'pointerdown', 'touchstart'] as const) window.addEventListener(ev, unlock, { passive: true });
-    this.touch = attachTouch(overlayRoot, this.input);
-    this.pad = new GamepadPoller(this.input);
+    this.touch = attachTouch(overlayRoot, this.input, {
+      steer: () => this.settings.touchSteer,
+      toGame: (cx, cy) => this.screen.toGame(cx, cy),
+      onTap: (x, y) => this.tap(x, y),
+      world: () => this.touchWorld,
+      canvasRect: () => {
+        const r = this.screen.canvas.getBoundingClientRect();
+        return { x: r.x, y: r.y, w: r.width, h: r.height };
+      },
+      onUse: () => this.setDevice(true),
+    });
+    this.pad = new GamepadPoller(this.input, undefined, () => this.setDevice(false));
     this.debug = new URLSearchParams(location.search).has('debug');
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Backquote') this.debug = !this.debug;
+      this.setDevice(false);
     });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
@@ -84,10 +103,24 @@ export class Game {
     });
   }
 
+  /** Which kind of device the player is using right now. Touch gets aim assist and touch hints. */
+  private setDevice(touch: boolean): void {
+    this.usingTouch = touch;
+    this.input.setAssist(touch && this.settings.aimAssist);
+  }
+
+  /** A quick tap while a menu, title or ending is up. */
+  private tap(x: number, y: number): void {
+    const top = this.scenes.top;
+    if (top?.onTap) top.onTap(this, x, y);
+    else this.input.pulse('confirm');
+  }
+
   /** Persist the options and apply them right away. */
   applySettings(): void {
     saveSettings(this.kv, this.settings);
     this.audio.applyVolumes();
+    this.input.setAssist(this.usingTouch && this.settings.aimAssist);
     this.crt.enable(this.settings.display === 'crt');
   }
 
@@ -122,6 +155,7 @@ export class Game {
   private nextInput(): InputFrame {
     const feed = this.feed;
     if (!feed) {
+      this.touch.update();
       this.pad.poll();
       const f = this.input.snapshot();
       this.recorder.push(f);

@@ -17,7 +17,8 @@ Written from what was actually run, not what was planned.
 * **Balance is by the numbers, not by feel.** `npx tsx tools/scripts/balance-bot.ts` fights the Stag with a simple bot that mashes attack. At the current 800 health, a level 3 party of that bot wins in roughly 30 to 40 seconds, usually first try, taking most of its health; the same bot at level 2 sometimes loses. The first version (330 health) fell in about 15 seconds without trouble, so it was raised. A human may still find it too easy or too hard.
 * **Audio has never been heard by the author of the code.** Each track is rendered offline and checked for silence and clipping (all land well under full scale), and the notation is tested, but melodies, mix and volume balance need a human ear. Use Options, Music and Sound effects, to adjust, or Mute.
 * **Only Chromium has been used.** Safari and Firefox are untested. Safari in particular is strict about audio and storage.
-* **Touch controls were checked only in emulated phone and tablet viewports**, never on a physical device.
+* **Touch controls were checked only with an emulated touchscreen in desktop Chromium**, never on a physical phone or tablet. The touch suite injects real multi-finger touch events at phone sizes (189 checks pass), which tests the logic and layout. It cannot say how the controls feel, how thumbs reach, or how a real Android browser's gestures and palm rejection behave. See `docs/MOBILE_CONTROLS.md` for the checklist.
+* **Tap-to-walk is a straight line**, with no pathfinding. It gives up when a wall blocks it. Dragging always works.
 
 ## Small known roughness
 * The dark annex is intentionally hard to read without the Lantern Patch (a reward from Pip's quest). The key you need is in a spot lit by a candelabra, so it is possible without it.

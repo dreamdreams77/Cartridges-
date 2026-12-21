@@ -1,4 +1,4 @@
-import { SCREEN_H, SCREEN_W } from '../core/types';
+import { SCREEN_H, SCREEN_W, type Rect } from '../core/types';
 import { HEROES } from '../combat/heroes';
 import type { HeroId } from '../combat/party';
 import { ITEMS, type ItemDef } from '../content/items';
@@ -44,7 +44,14 @@ export class PauseMenu implements Scene {
   private notice = '';
   private noticeT = 0;
   private confirmQuit = false;
+  private scrollTop = 0;
   private pendingImport: SaveData | null = null;
+  /** Where things were drawn last frame, so a finger can find them. Game pixels. */
+  private hit: { panel: Rect; tabs: Array<{ i: number; x: number; w: number }>; rows: Array<{ i: number; y: number; h: number }> } = {
+    panel: { x: PX, y: PY, w: PW, h: PH },
+    tabs: [],
+    rows: [],
+  };
 
   constructor(
     private readonly world: World,
@@ -52,8 +59,46 @@ export class PauseMenu implements Scene {
   ) {}
 
   enter(game: Game): void {
-    game.touch.setLayout('full');
+    game.touch.setLayout('menu');
     game.audio.sfx('confirm');
+  }
+
+  exit(game: Game): void {
+    game.touch.setLayout('full');
+  }
+
+  /**
+   * A finger tap. Tapping outside the panel closes it; a tab opens that tab; a row selects it,
+   * and tapping the selected row changes it (the left third goes backward, the rest forward).
+   */
+  onTap(game: Game, x: number, y: number): void {
+    const h = this.hit;
+    if (x < h.panel.x || x > h.panel.x + h.panel.w || y < h.panel.y || y > h.panel.y + h.panel.h) {
+      game.audio.sfx('cancel');
+      game.scenes.pop();
+      return;
+    }
+    const tab = h.tabs.find((t) => y < PY + 21 && x >= t.x - 6 && x < t.x + t.w + 6);
+    if (tab) {
+      if (tab.i !== this.tab) {
+        this.tab = tab.i;
+        this.cursor = 0;
+        this.resetConfirms();
+        game.audio.sfx('move');
+      }
+      return;
+    }
+    const row = h.rows.find((r) => y >= r.y - 2 && y < r.y + r.h - 2);
+    if (!row) return;
+    const rows = this.rows(game);
+    if (row.i !== this.cursor) {
+      this.cursor = row.i;
+      this.resetConfirms();
+      game.audio.sfx('move');
+      return;
+    }
+    const act = rows[row.i]?.act;
+    if (act) act(x < PX + PW / 3 ? -1 : 1);
   }
 
   private resetConfirms(): void {
@@ -172,6 +217,29 @@ export class PauseMenu implements Scene {
       game.applySettings();
       game.audio.sfx('move');
     };
+    const touchRows: Row[] = game.touch.visible
+      ? [
+          {
+            label: 'Touch steering',
+            value: s.touchSteer === 'drag' ? 'drag anywhere' : 'joystick',
+            blurb: 'Drag anywhere to walk. Tap a person, a sign or an enemy to go to it. Joystick brings back the fixed stick on the left.',
+            act: () => {
+              s.touchSteer = s.touchSteer === 'drag' ? 'stick' : 'drag';
+              game.applySettings();
+              game.touch.cancelAll();
+            },
+          },
+          {
+            label: 'Aim assist',
+            value: s.aimAssist ? 'ON' : 'off',
+            blurb: 'Attacks turn toward a nearby enemy, and A fights instead of talking when one is close. It never changes damage.',
+            act: () => {
+              s.aimAssist = !s.aimAssist;
+              game.applySettings();
+            },
+          },
+        ]
+      : [];
     return [
       { label: 'Music', value: pct(s.music), act: (d) => adjust(() => s.music, (v) => (s.music = v), d) },
       { label: 'Sound effects', value: pct(s.sfx), act: (d) => adjust(() => s.sfx, (v) => (s.sfx = v), d) },
@@ -208,6 +276,7 @@ export class PauseMenu implements Scene {
           game.applySettings();
         },
       },
+      ...touchRows,
       {
         label: 'Copy save to clipboard',
         blurb: 'Plain text you can keep in a file, as a backup.',
@@ -303,15 +372,22 @@ export class PauseMenu implements Scene {
     g.panel(PX, PY, PW, PH, '#241a35');
 
     // tabs
+    const touch = game.touch.visible;
+    this.hit.tabs = [];
+    this.hit.rows = [];
     let x = PX + 10;
     TABS.forEach((name, i) => {
       const sel = i === this.tab;
+      const w = g.font.width(name);
       g.text(name, x, PY + 6, sel ? '#ffd45c' : '#8a78a8');
-      if (sel) g.rect(x, PY + 15, g.font.width(name), 1, '#ffd45c');
-      x += g.font.width(name) + 16;
+      if (sel) g.rect(x, PY + 15, w, 1, '#ffd45c');
+      this.hit.tabs.push({ i, x, w });
+      x += w + 16;
     });
-    g.text('Q', PX + PW - 30, PY + 6, '#58467a');
-    g.text('R', PX + PW - 14, PY + 6, '#58467a');
+    if (!touch) {
+      g.text('Q', PX + PW - 30, PY + 6, '#58467a');
+      g.text('R', PX + PW - 14, PY + 6, '#58467a');
+    }
     g.rect(PX + 6, PY + 19, PW - 12, 1, '#3a2d52');
 
     const rows = this.rows(game);
@@ -340,10 +416,15 @@ export class PauseMenu implements Scene {
     }
 
     const maxRows = Math.floor((PY + PH - 48 - listTop) / rh);
-    const first = Math.max(0, Math.min(this.cursor - Math.floor(maxRows / 2), rows.length - maxRows));
+    // A steady window: it only moves when the cursor leaves it, so tapping a row never makes the list jump under your finger.
+    let first = Math.min(this.scrollTop, Math.max(0, rows.length - maxRows));
+    if (this.cursor < first) first = this.cursor;
+    else if (this.cursor >= first + maxRows) first = this.cursor - maxRows + 1;
+    this.scrollTop = first;
     rows.slice(first, first + maxRows).forEach((r, k) => {
       const i = first + k;
       const y = listTop + k * rh;
+      this.hit.rows.push({ i, y, h: rh });
       const on = i === this.cursor;
       const col = r.dim ? '#58467a' : on ? '#f4eef8' : '#cfc4de';
       if (on) {
@@ -355,6 +436,20 @@ export class PauseMenu implements Scene {
       if (r.value) g.text(r.value, PX + PW - 14 - g.font.width(r.value), y, r.value === 'READY' ? '#ffd45c' : r.value === 'ACTIVE' ? '#5fd4d0' : on ? '#ffd45c' : '#8a78a8');
     });
 
+    // little arrows when there is more list above or below
+    const ax = PX + PW - 11;
+    if (first > 0) {
+      g.rect(ax + 2, listTop - 6, 1, 1, '#ffd45c');
+      g.rect(ax + 1, listTop - 5, 3, 1, '#ffd45c');
+      g.rect(ax, listTop - 4, 5, 1, '#ffd45c');
+    }
+    if (first + maxRows < rows.length) {
+      const by = listTop + maxRows * rh - 3;
+      g.rect(ax, by, 5, 1, '#ffd45c');
+      g.rect(ax + 1, by + 1, 3, 1, '#ffd45c');
+      g.rect(ax + 2, by + 2, 1, 1, '#ffd45c');
+    }
+
     // description of whatever is selected
     const by = PY + PH - 44;
     g.rect(PX + 6, by - 3, PW - 12, 1, '#3a2d52');
@@ -363,6 +458,7 @@ export class PauseMenu implements Scene {
       lines.slice(0, 3).forEach((l, i) => g.text(l, PX + 12, by + i * 10, '#cfc4de'));
     }
     if (this.noticeT > 0) g.textCentered(this.notice, SCREEN_W / 2, PY + PH - 12, '#ffd45c');
+    else if (touch) g.text('Tap a row, tap again to change it.', PX + 12, PY + PH - 12, '#58467a');
     else g.text(tab === 'OPTIONS' ? 'Left/Right change   Z select   X close' : 'Z change   Q/R tabs   X close', PX + 12, PY + PH - 12, '#58467a');
   }
 }
