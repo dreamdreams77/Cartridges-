@@ -201,6 +201,8 @@ describe('every map can actually be played', () => {
         expect(w.walkableAt(sp.x, sp.y), `${sp.id} spawn is inside something solid`).toBe(true);
       }
       w.load(m.id, m.spawns[0]!.id);
+      // Reachability is about the layout, not progress, so doors count as open.
+      for (const d of m.doors ?? []) w.flags.add(d.openFlag);
       const W = Math.ceil(w.tiles.pxW / 2) + 2;
       const seen = reachable(w, m.spawns[0]!.x, m.spawns[0]!.y);
       const cells = [...seen].map((k) => ({ x: (k % W) * 2, y: Math.floor(k / W) * 2 }));
@@ -226,6 +228,7 @@ describe('every map can actually be played', () => {
     it(`${m.id}: the player cannot walk off the edge`, () => {
       const w = new World(C, new Rng(1));
       w.load(m.id, m.spawns[0]!.id);
+      for (const d of m.doors ?? []) w.flags.add(d.openFlag);
       const seen = reachable(w, m.spawns[0]!.x, m.spawns[0]!.y);
       const W = Math.ceil(w.tiles.pxW / 2) + 2;
       for (const k of seen) {
@@ -302,8 +305,10 @@ describe('World simulation', () => {
     expect(w.dialogue?.def.id).toBe('mabel_first');
     for (let i = 0; i < 600 && w.state === 'dialogue'; i++) w.update(press('confirm'));
     expect(w.flags.has('met_mabel')).toBe(true);
+    // She has asked for something, so the next word is about that.
+    expect(w.flags.has('q.names.started')).toBe(true);
     w.update(press('confirm'));
-    expect(w.dialogue?.def.id).toBe('mabel_after');
+    expect(w.dialogue?.def.id).toBe('mabel_waiting');
   });
 
   it('npcs stop and face you while you talk, then carry on', () => {

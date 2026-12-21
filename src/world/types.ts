@@ -26,6 +26,8 @@ export interface PropPlacement {
   /** Top-left in pixels. */
   x: number;
   y: number;
+  /** Becomes this other prop once the flag is set (a house restored, a fountain flowing). */
+  swap?: { flag: string; prop: string };
 }
 
 export interface SpawnDef {
@@ -123,6 +125,8 @@ export interface TriggerDef {
 
 export interface NpcPlacement {
   npc: string;
+  /** Not there once this flag is set (someone who has left, or joined you). */
+  unless?: string;
   /** Feet position in pixels. */
   x: number;
   y: number;
@@ -194,6 +198,8 @@ export interface DialogueDef {
     take?: Grant[];
     startQuest?: string[];
     completeQuest?: string[];
+    /** Heroes who join the party. */
+    unlock?: string[];
     /** Heal everyone and remember this place as where to wake after a defeat. */
     heal?: boolean;
     goto?: { map: string; spawn: string };

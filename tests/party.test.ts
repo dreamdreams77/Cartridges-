@@ -1,12 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import { Party, MAX_LEVEL } from '../src/combat/party';
 
+/** The party once Morrow has joined. */
+function fullParty(): Party {
+  const p = new Party();
+  p.heroes.morrow.unlocked = true;
+  p.healAll();
+  return p;
+}
+
 describe('Party', () => {
-  it('starts at full health with starter gear', () => {
+  it('starts with Rook alone, at full health with starter gear', () => {
     const p = new Party();
     expect(p.hp('rook')).toBe(p.stats('rook').maxHp);
     expect(p.gear.rook.weapon).toBe('rusty_blade');
+    expect(p.living).toEqual(['rook']);
+    expect(p.nextLiving(1)).toBeNull();
+  });
+
+  it('Morrow can join mid-game and arrives healthy', () => {
+    const p = new Party();
+    p.addXp(30);
+    p.heroes.morrow.unlocked = true;
+    p.healAll();
     expect(p.living).toEqual(['rook', 'morrow']);
+    expect(p.hp('morrow')).toBe(p.stats('morrow').maxHp);
   });
 
   it('levels up from experience, grants the extra health, and stops at the cap', () => {
@@ -37,7 +55,7 @@ describe('Party', () => {
   });
 
   it('finds the next living hero and skips downed ones', () => {
-    const p = new Party();
+    const p = fullParty();
     expect(p.nextLiving(1)).toBe('morrow');
     expect(p.nextLiving(-1)).toBe('morrow');
     p.damage(999, 'morrow');
@@ -90,7 +108,7 @@ describe('Party', () => {
   });
 
   it('round trips through a save', () => {
-    const p = new Party();
+    const p = fullParty();
     p.give('leafcutter');
     p.equip('rook', 'leafcutter');
     p.give('overclock');

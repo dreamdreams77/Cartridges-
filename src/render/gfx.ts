@@ -128,6 +128,16 @@ export class Gfx {
     this.rect(x + 2, y + 2, w - 4, 1, '#3a2d52');
   }
 
+  /** Colour wash over a rectangle in screen space. */
+  overlayRect(x: number, y: number, w: number, h: number, color: string, alpha: number): void {
+    const ctx = this.ctx;
+    const prev = ctx.globalAlpha;
+    ctx.globalAlpha = Math.min(1, alpha);
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.round(x), Math.round(y), w, h);
+    ctx.globalAlpha = prev;
+  }
+
   /** Full-screen colour wash for fades and flashes. */
   overlay(color: string, alpha: number): void {
     if (alpha <= 0) return;

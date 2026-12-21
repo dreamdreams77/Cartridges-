@@ -95,3 +95,62 @@ export function scatter(o: ScatterOptions): PropPlacement[] {
   }
   return out;
 }
+
+/**
+ * Builds an interior from rooms: carve a floor rectangle and the walls around
+ * it follow (three rows of cap, face and base on the north side, a cap on the
+ * other three). Whatever is left over is solid rock, drawn as plain mass so
+ * the walls only show where somebody could actually see them.
+ */
+export class Dungeon {
+  readonly ground: Grid;
+  readonly objects: Grid;
+
+  constructor(
+    readonly w: number,
+    readonly h: number,
+    private readonly floor = ':',
+  ) {
+    this.ground = new Grid(w, h, floor);
+    this.objects = new Grid(w, h, 'X');
+  }
+
+  /**
+   * A room with floor on the inclusive tile rectangle. `shelves` is how much
+   * of the north wall face is bookshelf, from 0 to 1.
+   */
+  room(x0: number, y0: number, x1: number, y1: number, shelves = 0.5): this {
+    const o = this.objects;
+    // Walls first, so any floor carved later (doorways) wins.
+    for (let x = x0 - 1; x <= x1 + 1; x++) {
+      o.set(x, y0 - 3, '#');
+      const book = ((x * 7 + y0 * 3) % 10) / 10 < shelves;
+      o.set(x, y0 - 2, book && x > x0 - 1 && x < x1 + 1 ? 'B' : 'W');
+      o.set(x, y0 - 1, 'w');
+      o.set(x, y1 + 1, '#');
+    }
+    for (let y = y0; y <= y1; y++) {
+      o.set(x0 - 1, y, '#');
+      o.set(x1 + 1, y, '#');
+    }
+    return this.carve(x0, y0, x1, y1);
+  }
+
+  /** Opens floor through whatever is there: a doorway, a corridor. */
+  carve(x0: number, y0: number, x1: number, y1: number, ch?: string): this {
+    this.objects.rect(x0, y0, x1, y1, '.');
+    this.ground.rect(x0, y0, x1, y1, ch ?? this.floor);
+    return this;
+  }
+
+  /** Paints floor only, leaving walls alone: a carpet, a worn path. */
+  paint(x0: number, y0: number, x1: number, y1: number, ch: string): this {
+    this.ground.rect(x0, y0, x1, y1, ch);
+    return this;
+  }
+}
+
+/** A prop standing on a tile, bottom-aligned to it and centred on it. */
+export function onTile(prop: string, tx: number, ty: number, w: number, h: number): PropPlacement {
+  return { prop, x: tx * TILE + Math.floor((TILE - w) / 2), y: (ty + 1) * TILE - h };
+}

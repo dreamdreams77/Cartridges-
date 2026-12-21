@@ -45,6 +45,14 @@ export const LOOKS = {
     accent: ['#e0524d', '#a8303e'],
     accessories: ['cap'],
   },
+  wren: {
+    hair: ['#2a3a7a', '#3a5cb0', '#15101f'],
+    shirt: ['#e8a83a', '#ffd45c', '#c25f2a'],
+    pants: ['#43281f', '#241a35'],
+    boots: '#241a35',
+    accent: ['#5fd4d0', '#3a9cb4'],
+    accessories: ['hat'],
+  },
   tobias: {
     hair: ['#b8b4c8', '#cfc4de', '#8c88a4'],
     shirt: ['#2d7050', '#46a35a', '#1c4a47'],

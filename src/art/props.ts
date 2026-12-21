@@ -1,5 +1,6 @@
 import { rl } from '../render/pixels';
 import { PCanvas } from './canvas';
+import { chapter1Props } from './chapter1';
 
 /**
  * Props: anything bigger than one tile that stands in the world. Each is drawn
@@ -584,4 +585,5 @@ export const PROP_ART: Readonly<Record<string, PropArt>> = {
   poster: { frames: [poster] },
   arcade: { frames: [arcade] },
   consoleTv: { frames: [consoleTv(0), consoleTv(1)], speed: 26 },
+  ...chapter1Props(fountain()),
 };

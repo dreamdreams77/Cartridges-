@@ -19,11 +19,13 @@ function hashString(s: string): number {
  * Special ground characters that pick a random-looking but fixed variant:
  *   ','  grass   (plain, plain, flowers)
  *   ';'  forest moss
+ *   ':'  library flagstone (plain, plain, cracked)
  */
 function resolveVariant(ch: string, x: number, y: number, seed: number): string {
   const r = tileHash(x, y, seed);
   if (ch === ',') return r < 0.5 ? 'grassA' : r < 0.9 ? 'grassB' : 'grassFlowers';
   if (ch === ';') return r < 0.55 ? 'moss' : 'mossB';
+  if (ch === ':') return r < 0.78 ? 'flagstone' : 'flagstoneB';
   return ch;
 }
 

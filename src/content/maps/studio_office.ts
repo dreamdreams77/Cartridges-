@@ -17,6 +17,7 @@ objects.rect(1, 11, 18, 11, '#');
 export const STUDIO_OFFICE: MapDef = {
   id: 'studio_office',
   name: 'Studio, After Hours',
+  safe: true,
   w: 20,
   h: 12,
   ground: ground.rows(),

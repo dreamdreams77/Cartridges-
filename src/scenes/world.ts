@@ -4,19 +4,34 @@ import { WORLD_CONTENT, FIRST_MAP } from '../content';
 import type { InputFrame } from '../input/actions';
 import type { SaveData } from '../save/store';
 import { SAVE_VERSION } from '../save/store';
+import { PARRY_WINDOW } from '../combat/combat';
+import type { CombatEvent } from '../combat/types';
 import { Assets, type AnimatedDrawable } from '../render/assets';
+import { CombatView } from '../render/combat_view';
+import { Darkness } from '../render/darkness';
 import type { Drawable, Gfx } from '../render/gfx';
 import { drawBanner, drawDialogueBox, drawPrompt } from '../ui/dialogue_box';
+import { drawCallout, drawHud } from '../ui/hud';
 import { World, walkFrame, type Npc, type PlacedProp } from '../world/world';
 import type { Game } from '../game';
 import type { Scene } from './scene';
 
 const frameOf = (a: AnimatedDrawable, tick: number): Drawable => a.frames[a.speed > 0 ? Math.floor(tick / a.speed) % a.frames.length : 0] as Drawable;
 
-/** The walkable world: draws the map, props and people, and runs the World simulation. */
+interface Callout {
+  text: string;
+  sub?: string;
+  color: string;
+  t: number;
+  total: number;
+}
+
+/** The walkable, fightable world: draws the map, props, people and fights, and runs the World simulation. */
 export class WorldScene implements Scene {
   readonly world: World;
   private readonly assets = new Assets(WORLD_CONTENT);
+  private readonly view = new CombatView(this.assets);
+  private readonly dark = new Darkness();
   private ground: Drawable | null = null;
   private groundMap = '';
   private animatedTiles: Array<{ x: number; y: number; art: AnimatedDrawable }> = [];
@@ -24,6 +39,10 @@ export class WorldScene implements Scene {
   private game: Game | null = null;
   /** Shown briefly when a save could not be written. */
   private saveWarning = 0;
+  private callout: Callout | null = null;
+  private touchLayout = '';
+  /** Recent positions, for the dodge afterimage. Presentation only. */
+  private trail: Array<{ x: number; y: number; facing: string }> = [];
 
   constructor(opts: { seed?: number; start?: { map: string; spawn: string }; save?: SaveData } = {}) {
     this.world = new World(WORLD_CONTENT, new Rng(opts.seed ?? 20261225));
@@ -39,7 +58,30 @@ export class WorldScene implements Scene {
     // Autosave whenever the story moves: arriving somewhere new, or finishing a conversation.
     this.world.events.on('mapLoaded', () => this.save());
     this.world.events.on('dialogueEnd', () => this.save());
+    this.world.combat.events.on('event', (e) => this.onCombat(e));
     this.save();
+  }
+
+  private onCombat(e: CombatEvent): void {
+    const say = (text: string, sub: string | undefined, color: string, total = 110): void => {
+      this.callout = { text, sub, color, t: 0, total };
+    };
+    switch (e.type) {
+      case 'levelUp':
+        say('LEVEL UP', `Level ${e.level}. Everyone feels a little braver.`, '#ffd45c', 100);
+        break;
+      case 'bossPhase':
+        say(e.phase === 2 ? 'REMEMBERING' : 'ALMOST REMEMBERED', e.phase === 2 ? 'The forest is trying to recall something.' : 'It knows its own name now. Or nearly.', '#ff7ab8', 120);
+        break;
+      case 'bossDefeated':
+        say('REMEMBERED', 'The Forgotten Stag is forgotten no more.', '#5fd4d0', 200);
+        break;
+      case 'gameOver':
+        say('KNOCKED OUT', 'The cartridge rewinds a little.', '#e0524d', 150);
+        break;
+      default:
+        break;
+    }
   }
 
   /** Write the current state to the save slot. Skipped while a map change is in flight. */
@@ -59,9 +101,22 @@ export class WorldScene implements Scene {
     }
   }
 
-  update(_game: Game, input: InputFrame): void {
+  update(game: Game, input: InputFrame): void {
     this.world.update(input);
     if (this.saveWarning > 0) this.saveWarning--;
+    if (this.callout && ++this.callout.t >= this.callout.total) this.callout = null;
+    // Fighting buttons only while there is fighting to do; conversations get the quiet layout.
+    const layout = this.world.state === 'dialogue' || this.world.mapDef.look === 'finder' ? 'basic' : 'full';
+    if (layout !== this.touchLayout) {
+      this.touchLayout = layout;
+      game.touch.setLayout(layout);
+    }
+    const f = this.world.combat.fight;
+    const p = this.world.player;
+    if (f.state === 'dodge') {
+      this.trail.push({ x: p.x, y: p.y, facing: p.facing });
+      if (this.trail.length > 4) this.trail.shift();
+    } else if (this.trail.length) this.trail.shift();
   }
 
   private bake(): void {
@@ -84,9 +139,13 @@ export class WorldScene implements Scene {
     const w = this.world;
     if (!this.ground || this.groundMap !== w.mapDef.id) this.bake();
     const tick = w.tick;
+    const c = w.combat;
 
     g.clear('#15101f');
-    g.setCamera(w.camera.x, w.camera.y);
+    const sh = c.shake;
+    const ox = sh > 0.4 ? Math.round(Math.sin(tick * 2.3) * sh * 0.8) : 0;
+    const oy = sh > 0.4 ? Math.round(Math.cos(tick * 3.1) * sh * 0.8) : 0;
+    g.setCamera(w.camera.x + ox, w.camera.y + oy);
     g.wblit(this.ground as Drawable, 0, 0);
     for (const t of this.animatedTiles) g.wblit(frameOf(t.art, tick), t.x * TILE, t.y * TILE);
 
@@ -97,22 +156,39 @@ export class WorldScene implements Scene {
     }
     for (const n of w.npcs) g.wblit(this.assets.shadow('s'), n.x - 8, n.y - 4);
     g.wblit(this.assets.shadow('s'), w.player.x - 8, w.player.y - 4);
+    this.view.drawGround(g, c, tick);
+    this.drawGroundItems(g, tick);
+    this.drawTrail(g);
 
     // Everything with height, back to front.
     for (const item of w.drawOrder()) {
       if (item.kind === 'prop') this.drawProp(g, item.prop, tick);
       else if (item.kind === 'npc') this.drawNpc(g, item.npc);
-      else this.drawPlayer(g);
+      else if (item.kind === 'enemy') this.view.drawEnemy(g, item.enemy, tick);
+      else this.drawPlayer(g, tick);
     }
+    this.view.drawPickups(g, c.pickups, tick);
+    this.view.drawProjectiles(g, c.projectiles, tick);
+    this.view.drawFx(g, c);
 
     this.drawAtmosphere(g, tick);
 
-    if (w.prompt) {
-      drawPrompt(g, w.prompt.x - g.camX, w.prompt.y - g.camY, tick);
+    if (w.prompt) drawPrompt(g, w.prompt.x - g.camX, w.prompt.y - g.camY, tick);
+    if (w.mapDef.look !== 'finder') {
+      drawHud(g, this.assets, {
+        party: w.party,
+        combat: c,
+        idle: (h) => this.assets.character(h).idle.down,
+        toasts: w.toasts,
+        tick,
+      });
     }
+    if (this.callout) drawCallout(g, this.callout.text, this.callout.sub, this.callout.t, this.callout.total, this.callout.color);
     if (w.state === 'dialogue' && w.dialogue) drawDialogueBox(g, w.dialogue, tick);
     if (w.banner > 0 && w.state !== 'dialogue') drawBanner(g, w.mapDef.name, w.banner);
-    if (this.saveWarning > 0) g.text('Could not save. Check storage.', 6, 6, '#e8a83a');
+    if (this.saveWarning > 0) g.text('Could not save. Check storage.', 6, SCREEN_H - 12, '#e8a83a');
+    // A flash when the hero is hurt, so it cannot be missed
+    if (c.fight.state === 'hurt' && c.fight.t < 5) g.overlay('#e0524d', 0.22 - c.fight.t * 0.04);
     g.overlay('#15101f', w.fade);
   }
 
@@ -126,19 +202,105 @@ export class WorldScene implements Scene {
     g.wblit(d, n.x - 8, n.y - 24);
   }
 
-  private drawPlayer(g: Gfx): void {
+  private heroLook(): 'finder' | 'rook' | 'morrow' {
     const w = this.world;
-    const s = this.assets.character(w.mapDef.look);
-    const p = w.player;
-    const d = p.moving ? (s.walk[p.facing][walkFrame(p)] as Drawable) : s.idle[p.facing];
-    g.wblit(d, p.x - 8, p.y - 24);
+    return w.mapDef.look === 'finder' ? 'finder' : w.party.active;
   }
 
-  /** Colour wash for mood, then pools of light on top of it. */
+  private drawGroundItems(g: Gfx, tick: number): void {
+    const w = this.world;
+    for (const it of w.groundItems) {
+      if (it.needs && !w.flags.has(it.needs)) continue;
+      if (w.flags.has(`got.${it.id}`)) continue;
+      const icon = this.assets.itemIcon(it.item);
+      const bob = Math.sin((tick + it.x) / 10) * 1.6;
+      g.wblit(this.assets.shadow('s'), it.x - 8, it.y - 3, false, 0.8);
+      g.wblit(this.assets.light(12, '#ffd45c'), it.x - 12, it.y - 22, false, 0.9);
+      g.wblit(icon, it.x - icon.w / 2, it.y - 12 - bob - icon.h / 2);
+    }
+  }
+
+  private drawTrail(g: Gfx): void {
+    if (this.trail.length < 2) return;
+    const look = this.heroLook();
+    const s = this.assets.character(look);
+    this.trail.slice(0, -1).forEach((t, i) => {
+      const d = s.idle[t.facing as 'up' | 'down' | 'left' | 'right'];
+      g.wblit(d, t.x - 8, t.y - 24, false, 0.12 + i * 0.1);
+    });
+  }
+
+  private drawPlayer(g: Gfx, tick: number): void {
+    const w = this.world;
+    const f = w.combat.fight;
+    const s = this.assets.character(this.heroLook());
+    const p = w.player;
+    let d = p.moving ? (s.walk[p.facing][walkFrame(p)] as Drawable) : s.idle[p.facing];
+    let alpha = 1;
+    let dx = 0;
+    let dy = 0;
+    switch (f.state) {
+      case 'dodge':
+        alpha = 0.55;
+        d = s.walk[p.facing][1] as Drawable;
+        break;
+      case 'hurt':
+        dx = f.t < 6 ? (tick % 2 ? 1 : -1) : 0;
+        alpha = (tick >> 1) % 2 ? 0.45 : 1;
+        break;
+      case 'down':
+        alpha = Math.max(0.15, 1 - f.t / 50);
+        dy = Math.min(3, f.t / 8);
+        break;
+      case 'attack':
+      case 'special':
+        // A tiny crouch on the wind-up sells the swing.
+        if (f.t < 4) dy = 1;
+        break;
+      default:
+        // invulnerable after a hit: flicker
+        if (f.invuln > 0 && f.invuln < 50 && (tick >> 2) % 2) alpha = 0.5;
+    }
+    const guard = f.state === 'guard';
+    if (guard && p.facing === 'up') this.drawGuard(g, p, f.guardT);
+    g.wblit(d, p.x - 8 + dx, p.y - 24 + dy, false, alpha);
+    if (guard && p.facing !== 'up') this.drawGuard(g, p, f.guardT);
+    if (f.chipOn > 0 && (tick >> 2) % 2 === 0) g.wblit(this.assets.fxFrame('puff', 0), p.x - 4, p.y - 6, false, 0.5);
+  }
+
+  private drawGuard(g: Gfx, p: { x: number; y: number; facing: string }, t: number): void {
+    const d = this.assets.fxFrame('guard', t <= PARRY_WINDOW ? 1 : 0);
+    switch (p.facing) {
+      case 'left':
+        g.wblit(d, p.x - 15, p.y - 19);
+        break;
+      case 'right':
+        g.wblit(d, p.x + 5, p.y - 19);
+        break;
+      case 'up':
+        g.wblit(d, p.x - 5, p.y - 25);
+        break;
+      default:
+        g.wblit(d, p.x - 5, p.y - 14);
+    }
+  }
+
+  /** Colour wash for mood, darkness where the room is dark, then pools of light. */
   private drawAtmosphere(g: Gfx, tick: number): void {
     const w = this.world;
     const tint = w.mapDef.tint;
     if (tint) g.overlay(tint.color, tint.alpha);
+
+    if (w.mapDef.dark) {
+      const lit = w.party.hasChip('lantern_patch');
+      const windows = [{ x: w.player.x - g.camX, y: w.player.y - 10 - g.camY, r: lit ? 92 : 36 }];
+      for (const p of w.props) {
+        const l = p.def.light;
+        if (l) windows.push({ x: p.x + l.x - g.camX, y: p.y + l.y - g.camY, r: Math.round(l.r * 0.9) });
+      }
+      this.dark.draw(g, windows, lit ? 0.82 : 0.94);
+    }
+
     for (const p of w.props) {
       const l = p.def.light;
       if (!l) continue;

@@ -26,6 +26,8 @@ function arena(enemies: EnemySpawn[], extra: Partial<MapDef> = {}): World {
   const content = { ...WORLD_CONTENT, maps: { ...WORLD_CONTENT.maps, arena: map } };
   const w = new World(content, new Rng(7));
   w.start('arena', 'a');
+  w.party.heroes.morrow.unlocked = true;
+  w.party.healAll();
   w.banner = 0;
   return w;
 }
@@ -238,6 +240,13 @@ describe('defence', () => {
 });
 
 describe('heroes and the team meter', () => {
+  it('with only Rook, swapping does nothing', () => {
+    const w = arena([]);
+    w.party.heroes.morrow.unlocked = false;
+    w.update(press('next'));
+    expect(w.party.active).toBe('rook');
+  });
+
   it('swapping changes who fights, with a cooldown', () => {
     const w = arena([]);
     w.update(press('next'));

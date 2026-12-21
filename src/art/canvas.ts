@@ -75,3 +75,45 @@ export class PCanvas {
     return this.g.map((r) => r.join(''));
   }
 }
+
+/**
+ * Mirror a row of left-half pixels into a full row. `shade` recolours the
+ * mirrored half, so the light seems to come from the upper left.
+ */
+export function sym(half: string, shade: Readonly<Record<string, string>> = {}): string {
+  const right = [...half].reverse().map((c) => shade[c] ?? c);
+  return half + right.join('');
+}
+
+/** Mirror a list of half-rows. */
+export function symRows(halves: readonly string[], shade: Readonly<Record<string, string>> = {}): string[] {
+  return halves.map((h) => sym(h, shade));
+}
+
+/**
+ * Add a 1px ink outline around every opaque pixel that has none yet. Used on
+ * larger creatures drawn from shapes, so the outline follows the silhouette
+ * exactly. Output is static author-time art, like the rest of PCanvas.
+ */
+export function outline(rows: readonly string[], ink = 'k'): string[] {
+  const h = rows.length;
+  const w = (rows[0] as string).length;
+  const solid = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < w && y < h && (rows[y] as string)[x] !== '.';
+  return rows.map((r, y) =>
+    [...r]
+      .map((c, x) => {
+        if (c !== '.') return c;
+        return solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1) ? ink : '.';
+      })
+      .join(''),
+  );
+}
+
+/** Check a sprite is a clean rectangle of the stated size. Throws with the row, so miscounts are found fast. */
+export function grid(name: string, w: number, rows: readonly string[], h = rows.length): string[] {
+  if (rows.length !== h) throw new Error(`${name}: ${rows.length} rows, expected ${h}`);
+  rows.forEach((r, i) => {
+    if (r.length !== w) throw new Error(`${name}: row ${i} is ${r.length} wide, expected ${w}: "${r}"`);
+  });
+  return [...rows];
+}

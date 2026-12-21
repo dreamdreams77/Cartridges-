@@ -274,7 +274,10 @@ const wallCap = [
   'KKKKKKKKKKKKKKKK',
 ];
 
+import { CHAPTER1_TILES } from './chapter1';
+
 export const TILE_ART: Readonly<Record<string, TileArt>> = {
+  ...CHAPTER1_TILES,
   grassA: { frames: [grassA] },
   grassB: { frames: [grassB] },
   grassFlowers: { frames: [grassFlowers] },

@@ -30,6 +30,8 @@ export interface Player extends Walker {}
 export interface Npc extends Walker {
   id: string;
   def: NpcDef;
+  /** Leaves once this flag is set. */
+  unless?: string;
   home: { x: number; y: number };
   timer: number;
   moveTicks: number;
@@ -185,7 +187,10 @@ export class World implements CombatHost {
       if (solidAlways) for (const r of pd.solid ?? []) this.solids.push({ x: x + r.x, y: y + r.y, w: r.w, h: r.h });
       return placed;
     };
-    for (const p of def.props) addProp(p.prop, p.x, p.y, true);
+    for (const p of def.props) {
+      const sw = p.swap;
+      addProp(p.prop, p.x, p.y, true, sw ? () => (this.flags.has(sw.flag) ? sw.prop : p.prop) : undefined);
+    }
     for (const c of def.chests ?? []) {
       addProp('chest', c.x, c.y, true, () => (this.flags.has(`chest.${c.id}`) ? 'chestOpen' : 'chest'));
     }
@@ -195,14 +200,16 @@ export class World implements CombatHost {
     for (const b of def.blocks ?? []) this.solids.push(b);
     this.syncDynamicProps();
 
-    this.groundItems = (def.pickups ?? []).map((p: PickupDef) => ({ id: p.id, x: p.x, y: p.y, item: p.item, needs: p.needs }));
+    this.groundItems = (def.pickups ?? []).filter((p: PickupDef) => !this.flags.has(`got.${p.id}`)).map((p: PickupDef) => ({ id: p.id, x: p.x, y: p.y, item: p.item, needs: p.needs }));
 
     this.npcs = [];
     for (const n of def.npcs ?? []) {
       const nd = this.content.npcs[n.npc];
       if (!nd) throw new Error(`Map "${mapId}" uses unknown npc "${n.npc}"`);
+      if (n.unless && this.flags.has(n.unless)) continue;
       this.npcs.push({
         id: n.npc,
+        unless: n.unless,
         def: nd,
         x: n.x,
         y: n.y,
@@ -545,18 +552,47 @@ export class World implements CombatHost {
       for (const g of end.take ?? []) this.party.take(g.item, g.n ?? 1);
       for (const q of end.startQuest ?? []) this.startQuest(q);
       for (const q of end.completeQuest ?? []) this.completeQuest(q);
+      for (const id of end.unlock ?? []) this.unlockHero(id);
       if (end.heal) {
         this.party.healAll();
         this.toast('Health restored');
       }
       if (end.goto) this.beginTransition(end.goto.map, end.goto.spawn);
     }
+    this.npcs = this.npcs.filter((n) => !n.unless || !this.flags.has(n.unless));
     this.refreshQuests();
     this.events.emit('dialogueEnd', { id: def.id });
     if (end?.event) this.events.emit('event', { id: end.event });
   }
 
   // --------------------------------------------------------- items and quests
+
+  /** New gear goes on if it beats what the hero has on. Charms go to whoever has none. */
+  private autoEquip(item: string): void {
+    const def = ITEMS[item];
+    if (!def) return;
+    if (def.kind === 'weapon' && def.hero) {
+      const cur = ITEMS[this.party.gear[def.hero].weapon];
+      if (!cur || (def.atk ?? 0) > (cur.atk ?? 0)) {
+        this.party.equip(def.hero, item);
+        this.toast(`${def.hero === 'rook' ? 'Rook' : 'Morrow'} equips ${def.name}`);
+      }
+    } else if (def.kind === 'charm') {
+      const who = this.party.available.find((h) => !this.party.gear[h].charm);
+      if (who) {
+        this.party.equip(who, item);
+        this.toast(`${who === 'rook' ? 'Rook' : 'Morrow'} wears ${def.name}`);
+      }
+    }
+  }
+
+  unlockHero(id: string): void {
+    const h = this.party.heroes[id as 'rook' | 'morrow'];
+    if (!h || h.unlocked) return;
+    h.unlocked = true;
+    h.hp = this.party.stats(id as 'rook' | 'morrow').maxHp;
+    this.toast(`${id === 'morrow' ? 'Morrow' : 'Rook'} joins the party`);
+  }
 
   give(g: Grant): void {
     const n = g.n ?? 1;
@@ -565,6 +601,7 @@ export class World implements CombatHost {
     if (def) this.toast(n > 1 ? `Got ${def.name} x${n}` : `Got ${def.name}`);
     // Chips are worth using right away if the slot is empty.
     if (def?.kind === 'chip' && def.slot && !this.party.chips[def.slot]) this.party.equipChip(g.item);
+    this.autoEquip(g.item);
     this.events.emit('event', { id: `got.${g.item}` });
   }
 
@@ -595,6 +632,11 @@ export class World implements CombatHost {
   /** Quest progress is derived from the pack and counters. Keep the flags dialogue reads in step. */
   refreshQuests(): void {
     const view = { flags: this.flags, counters: this.counters, count: (i: string) => this.party.count(i) };
+    // What you are carrying, as flags, so doors and conversations can ask "do you have the key?"
+    for (const item of Object.keys(ITEMS)) {
+      if (this.party.count(item) > 0) this.flags.add(`has.${item}`);
+      else this.flags.delete(`has.${item}`);
+    }
     for (const id of QUEST_ORDER) {
       const st = questState(view, id);
       if (st === 'ready') this.flags.add(`q.${id}.ready`);
@@ -664,7 +706,7 @@ export class World implements CombatHost {
       x: Math.round(this.player.x * 100) / 100,
       y: Math.round(this.player.y * 100) / 100,
       facing: this.player.facing,
-      flags: [...this.flags].filter((f) => !f.endsWith('.ready')).sort(),
+      flags: [...this.flags].filter((f) => !f.endsWith('.ready') && !f.startsWith('has.')).sort(),
       rng: this.rng.getState(),
       counters: { ...this.counters },
       party: this.party.toSave(),

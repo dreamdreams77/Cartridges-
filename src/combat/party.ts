@@ -43,7 +43,7 @@ export class Party {
 
   constructor() {
     this.gear = { rook: { ...START_GEAR.rook }, morrow: { ...START_GEAR.morrow } };
-    this.heroes = { rook: { hp: 0, unlocked: true }, morrow: { hp: 0, unlocked: true } };
+    this.heroes = { rook: { hp: 0, unlocked: true }, morrow: { hp: 0, unlocked: false } };
     this.inventory = { rusty_blade: 1, spark_wand: 1 };
     this.healAll();
   }

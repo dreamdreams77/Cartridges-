@@ -26,10 +26,10 @@ g.rect(11, 20, 18, 21, 'v');
 const placed: PropPlacement[] = [
   // Buildings
   { prop: 'house', x: 64, y: 48 },
-  { prop: 'voidHouse', x: 352, y: 48 },
+  { prop: 'voidHouse', x: 352, y: 48, swap: { flag: 'dead.stag', prop: 'house' } },
   { prop: 'house', x: 64, y: 208 },
   // Centre
-  { prop: 'fountain', x: 224, y: 144 },
+  { prop: 'fountain', x: 224, y: 144, swap: { flag: 'q.fountain.done', prop: 'fountainFlow' } },
   { prop: 'gate', x: 216, y: 16 },
   // Light and signs
   { prop: 'lamp', x: 196, y: 98 },
@@ -93,6 +93,7 @@ const strays = scatter({
 export const CONTINUE_TOWN: MapDef = {
   id: 'continue_town',
   name: 'Continue Town',
+  safe: true,
   w: W,
   h: H,
   ground: g.rows(),
@@ -121,7 +122,20 @@ export const CONTINUE_TOWN: MapDef = {
   interacts: [
     { id: 'sign_town', rect: { x: 268, y: 262, w: 24, h: 22 }, dialogue: 'sign_town' },
     { id: 'sign_guild', rect: { x: 330, y: 106, w: 28, h: 22 }, dialogue: 'sign_guild' },
-    { id: 'fountain', rect: { x: 220, y: 164, w: 40, h: 20 }, dialogue: 'town_fountain' },
-    { id: 'guild', rect: { x: 360, y: 100, w: 32, h: 14 }, dialogue: 'town_guild' },
+    {
+      id: 'fountain',
+      rect: { x: 220, y: 164, w: 40, h: 20 },
+      choices: [
+        { id: 'fountain_done', if: 'q.fountain.done' },
+        { id: 'fountain_turnin', if: 'q.fountain.ready' },
+        { id: 'fountain_waiting', if: 'q.fountain.started' },
+        { id: 'town_fountain' },
+      ],
+    },
+    {
+      id: 'guild',
+      rect: { x: 360, y: 100, w: 32, h: 14 },
+      choices: [{ id: 'town_guild_restored', if: 'dead.stag' }, { id: 'town_guild' }],
+    },
   ],
 };

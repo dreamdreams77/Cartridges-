@@ -8,7 +8,11 @@ import type { PropDef, TileDef, WorldContent } from '../world/types';
 import type { TileMap } from '../world/tilemap';
 import { composeEdges, hasEdges, type EdgeSources } from './autotile';
 import { toDrawable, type Drawable } from './gfx';
-import { blank, hexToRgba, parsePixels, swapColors, type PixelImage } from './pixels';
+import { buildCreature, mirrored, type CreatureId, type PoseSet } from '../art/enemies';
+import * as FX from '../art/fx';
+import { iconImage } from '../art/icons';
+import { ITEMS } from '../content/items';
+import { blank, hexToRgba, parsePixels, silhouette, swapColors, type PixelImage } from './pixels';
 
 export interface AnimatedDrawable {
   frames: Drawable[];
@@ -32,6 +36,8 @@ export class Assets {
   private characters = new Map<LookId, CharacterSprites>();
   private shadows = new Map<string, Drawable>();
   private lights = new Map<string, Drawable>();
+  private cache = new Map<string, Drawable>();
+  private creatures = new Map<CreatureId, PoseSet>();
 
   constructor(private readonly content: WorldContent) {}
 
@@ -176,6 +182,113 @@ export class Assets {
       this.shadows.set(size, d);
     }
     return d;
+  }
+
+  // --------------------------------------------------------------- creatures
+
+  /** Poses are authored facing left; `mirror` turns them right, `flash` paints them white for a hit. */
+  pose(id: CreatureId, pose: string, mirror = false, flash = false): Drawable {
+    const key = `c:${id}:${pose}:${mirror ? 1 : 0}:${flash ? 1 : 0}`;
+    let d = this.cache.get(key);
+    if (!d) {
+      let set = this.creatures.get(id);
+      if (!set) {
+        set = buildCreature(id);
+        this.creatures.set(id, set);
+      }
+      let im = set[pose];
+      if (!im) throw new Error(`Creature "${id}" has no pose "${pose}"`);
+      if (mirror) im = mirrored(im);
+      if (flash) im = silhouette(im, '#f4eef8');
+      d = toDrawable(im);
+      this.cache.set(key, d);
+    }
+    return d;
+  }
+
+  // ---------------------------------------------------------------------- fx
+
+  private memo(key: string, make: () => PixelImage): Drawable {
+    let d = this.cache.get(key);
+    if (!d) {
+      d = toDrawable(make());
+      this.cache.set(key, d);
+    }
+    return d;
+  }
+
+  slash(step: number, dir: Dir): Drawable {
+    return this.memo(`slash:${step}:${dir}`, () => FX.slashSprite(step, dir));
+  }
+
+  fxFrame(set: 'spark' | 'block' | 'burst' | 'puff' | 'bolt' | 'seed' | 'star' | 'spike' | 'flame' | 'guard', i: number): Drawable {
+    const lists = { spark: FX.HIT_SPARK, block: FX.BLOCK_SPARK, burst: FX.BURST, puff: FX.PUFF, bolt: FX.BOLT, seed: FX.SEED, star: FX.STAR_FALL, spike: FX.SPIKES, flame: FX.FLAME, guard: FX.GUARD_UP } as const;
+    const list = lists[set];
+    const n = Math.max(0, Math.min(list.length - 1, i));
+    return this.memo(`fx:${set}:${n}`, () => list[n] as PixelImage);
+  }
+
+  daze(): Drawable {
+    return this.memo('fx:daze', () => FX.DAZE_STAR);
+  }
+
+  /** A checkered disc with a solid rim: the warning on the ground before something lands. */
+  disc(r: number, color: string, phase: number): Drawable {
+    return this.memo(`disc:${r}:${color}:${phase}`, () => {
+      const s = r * 2 + 1;
+      const img = blank(s, s);
+      const [cr, cg, cb] = hexToRgba(color);
+      for (let y = 0; y < s; y++) {
+        for (let x = 0; x < s; x++) {
+          const d = Math.hypot(x - r, (y - r) * 1.25);
+          if (d > r) continue;
+          const rim = d > r - 1.3;
+          if (!rim && (x + y + phase) % 2 !== 0) continue;
+          const i = (y * s + x) * 4;
+          img.data[i] = cr;
+          img.data[i + 1] = cg;
+          img.data[i + 2] = cb;
+          img.data[i + 3] = rim ? 230 : 120;
+        }
+      }
+      return img;
+    });
+  }
+
+  /** A thin expanding ring, flattened a little so it lies on the ground. */
+  ring(r: number, color: string): Drawable {
+    return this.memo(`ring:${r}:${color}`, () => {
+      const s = r * 2 + 3;
+      const img = blank(s, s);
+      const [cr, cg, cb] = hexToRgba(color);
+      for (let y = 0; y < s; y++) {
+        for (let x = 0; x < s; x++) {
+          const d = Math.hypot(x - r - 1, (y - r - 1) * 1.2);
+          if (Math.abs(d - r) > 0.85) continue;
+          const i = (y * s + x) * 4;
+          img.data[i] = cr;
+          img.data[i + 1] = cg;
+          img.data[i + 2] = cb;
+          img.data[i + 3] = 255;
+        }
+      }
+      return img;
+    });
+  }
+
+  // ------------------------------------------------------------------- icons
+
+  /** Icon for any item id, falling back by kind. */
+  itemIcon(id: string): Drawable {
+    const def = ITEMS[id];
+    let name = id;
+    if (def?.kind === 'weapon') name = def.hero === 'morrow' ? 'weapon_wand' : 'weapon_blade';
+    else if (def?.kind === 'chip') name = 'chip';
+    return this.memo(`icon:${name}`, () => iconImage(name));
+  }
+
+  icon(name: string): Drawable {
+    return this.memo(`icon:${name}`, () => iconImage(name));
   }
 
   // ----------------------------------------------------------------- lights

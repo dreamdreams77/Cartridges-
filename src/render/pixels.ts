@@ -225,3 +225,16 @@ export function ctr(width: number, rows: readonly string[]): string[] {
     return pad + r + pad;
   });
 }
+
+/** Every opaque pixel painted one colour: the white flash when something is hit. */
+export function silhouette(img: PixelImage, color: string): PixelImage {
+  const [r, g, b] = hexToRgba(color);
+  const out = new Uint8ClampedArray(img.data);
+  for (let i = 0; i < out.length; i += 4) {
+    if (out[i + 3] === 0) continue;
+    out[i] = r;
+    out[i + 1] = g;
+    out[i + 2] = b;
+  }
+  return { w: img.w, h: img.h, data: out };
+}

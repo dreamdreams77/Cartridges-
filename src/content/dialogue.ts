@@ -64,8 +64,10 @@ const list: DialogueDef[] = [
       { speaker: 'Pip', text: 'Hey! You are real. I mean, you are moving by yourself. Nobody has done that here in ages.' },
       { speaker: 'Pip', text: 'I am Pip. This is Continue Town. Well, it was. Most of it forgot what it was supposed to be.' },
       { speaker: 'Pip', text: 'See the purple building? That is not broken. It is just not finished. Nobody can remember what goes inside.' },
+      { speaker: 'Pip', text: 'Oh, and one small thing. I dropped my lantern somewhere in the deep forest. East of the Green Memory, then south at the fork.' },
+      { speaker: 'Pip', text: 'I would go myself, but I am not scared. I am busy. Very busy. Could you look?' },
     ],
-    onEnd: { setFlag: ['met_pip'] },
+    onEnd: { setFlag: ['met_pip'], startQuest: ['lantern'] },
   },
   {
     id: 'pip_after',
@@ -82,8 +84,10 @@ const list: DialogueDef[] = [
       { speaker: 'Mabel Quill', text: 'The pages are blank now. Not torn out. Blank, as if nothing was ever written on them.' },
       { speaker: 'Mabel Quill', text: 'Someone took the ending out of this world, dear. I cannot prove it. But a story does not just stop in the middle by itself.' },
       { speaker: 'Mabel Quill', text: 'If you want to look for it, start with the forest, north past Tobias. The Green Memory is still mostly intact.' },
+      { speaker: 'Mabel Quill', text: 'While you are out there, would you keep an eye out for scraps of lettering? Bits of old names. Three, I think.' },
+      { speaker: 'Mabel Quill', text: 'If I can read them, I can write the names back in. It is a small thing. I would like to do a small thing.' },
     ],
-    onEnd: { setFlag: ['met_mabel'] },
+    onEnd: { setFlag: ['met_mabel'], startQuest: ['names'] },
   },
   {
     id: 'mabel_after',
@@ -98,8 +102,10 @@ const list: DialogueDef[] = [
       { speaker: 'Tobias', text: 'Halt. Not because I am worried. I have not said it in so long, I wanted to see if I still could.' },
       { speaker: 'Tobias', text: 'This is the north gate. It leads to the Green Memory. Nothing out there has been friendly since the ending went missing.' },
       { speaker: 'Tobias', text: 'The gate is open, by the way. It is not going to stop you. That is rather the problem.' },
+      { speaker: 'Tobias', text: 'Since you are going anyway. Mosslings keep wandering up to my gate and sitting there. Looking at me. Five of them, lately.' },
+      { speaker: 'Tobias', text: 'Thin them out for me? Politely. I would hate to be rude to moss.' },
     ],
-    onEnd: { setFlag: ['met_tobias'] },
+    onEnd: { setFlag: ['met_tobias'], startQuest: ['moss'] },
   },
   {
     id: 'tobias_after',
@@ -112,14 +118,23 @@ const list: DialogueDef[] = [
   {
     id: 'town_fountain',
     lines: [
-      { text: 'A dry fountain. At the bottom, a few coins.' },
-      { text: 'Both sides of every coin are blank. Somebody wished here once, and nobody remembers for what.' },
+      { text: 'A dry fountain. At the bottom, a few coins. Both sides of every coin are blank.' },
+      { text: 'Around the rim, three little hollows in the stone, each shaped like a seed.' },
+      { text: 'Something used to grow here. Seedspitters in the deep forest carry Sunseeds. They are not generous about it.' },
     ],
+    onEnd: { startQuest: ['fountain'] },
   },
   {
     id: 'town_guild',
     lines: [
       { text: 'The door is a rectangle of soft violet static. It hums, patiently, like it is waiting for something.' },
+    ],
+  },
+  {
+    id: 'town_guild_restored',
+    lines: [
+      { text: 'The door is a real door now, painted green, slightly crooked. Somebody has already hung a sign: GUILD HALL (OPENING SOON).' },
+      { text: 'Through the window you can see a long table and six empty chairs. Two of them have names on.' },
     ],
   },
 
@@ -148,4 +163,6 @@ const list: DialogueDef[] = [
   },
 ];
 
-export const DIALOGUES: Record<string, DialogueDef> = Object.fromEntries(list.map((d) => [d.id, d]));
+import { CH1_DIALOGUES } from './dialogue_ch1';
+
+export const DIALOGUES: Record<string, DialogueDef> = { ...Object.fromEntries(list.map((d) => [d.id, d])), ...CH1_DIALOGUES };

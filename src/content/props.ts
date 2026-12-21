@@ -70,4 +70,39 @@ export const PROPS: Record<string, PropDef> = {
     solid: [{ x: 0, y: 12, w: 32, h: 15 }],
     light: { x: 16, y: 12, r: 32, color: '#5fd4d0' },
   },
+
+  // ------------------------------------------------------------- chapter 1
+  chest: { art: 'chest', w: 16, h: 16, solid: [{ x: 1, y: 7, w: 14, h: 8 }] },
+  chestOpen: { art: 'chestOpen', w: 16, h: 16, solid: [{ x: 1, y: 7, w: 14, h: 8 }] },
+  saveLamp: {
+    art: 'saveStand', w: 16, h: 24,
+    solid: [{ x: 2, y: 16, w: 12, h: 6 }],
+    light: { x: 8, y: 9, r: 34, color: '#5fd4d0' },
+  },
+  thornGate: { art: 'thornGate', w: 32, h: 24 },
+  thornGateOpen: { art: 'thornGateOpen', w: 32, h: 24 },
+  keyDoor: { art: 'keyDoor', w: 32, h: 32 },
+  keyDoorOpen: { art: 'keyDoorOpen', w: 32, h: 32 },
+  libraryFront: {
+    art: 'libraryFront', w: 64, h: 56,
+    solid: [{ x: 0, y: 24, w: 23, h: 31 }, { x: 41, y: 24, w: 23, h: 31 }],
+  },
+  markerStone: { art: 'markerStone', w: 16, h: 24, solid: [{ x: 4, y: 16, w: 8, h: 5 }], shadow: 's', shadowAt: { x: 0, y: 17 } },
+  markerStoneLit: {
+    art: 'markerStoneLit', w: 16, h: 24, solid: [{ x: 4, y: 16, w: 8, h: 5 }], shadow: 's', shadowAt: { x: 0, y: 17 },
+    light: { x: 8, y: 10, r: 28, color: '#5fd4d0' },
+  },
+  pillar: { art: 'pillar', w: 16, h: 32, solid: [{ x: 3, y: 22, w: 10, h: 8 }] },
+  candelabra: {
+    art: 'candelabra', w: 16, h: 24, solid: [{ x: 5, y: 19, w: 6, h: 3 }],
+    light: { x: 8, y: 3, r: 40, color: '#ffb050' },
+  },
+  bookPile: { art: 'bookPile', w: 16, h: 10, layer: 'floor' },
+  libShelf: { art: 'libShelf', w: 32, h: 32, solid: [{ x: 0, y: 10, w: 32, h: 20 }] },
+  fountainFlow: {
+    art: 'fountainFlow', w: 32, h: 32,
+    solid: [{ x: 1, y: 14, w: 30, h: 14 }],
+    shadow: 'l', shadowAt: { x: 0, y: 22 },
+    light: { x: 16, y: 16, r: 36, color: '#5fd4d0' },
+  },
 };

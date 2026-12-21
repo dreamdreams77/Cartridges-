@@ -6,9 +6,10 @@ import type { TileDef } from '../world/types';
  * Ground characters:
  *   g grass   G grass (dark)   f flowers   d dirt path   c cobble   v void
  *   m moss    M moss (dark)    l leaves    p wood floor
+ *   s flagstone   S flagstone (cracked)   r carpet runner
  *   ,  grass with fixed random variety     ;  moss with fixed random variety
  * Object characters (solid):
- *   W wall face   w wall base   #  wall cap
+ *   W wall face   w wall base   #  wall cap   B library shelves   X solid rock
  */
 export const TILES: Record<string, TileDef> = {
   grassA: { id: 'grassA', art: 'grassA' },
@@ -24,6 +25,11 @@ export const TILES: Record<string, TileDef> = {
   wallUp: { id: 'wallUp', art: 'wallUp', solid: true },
   wallLow: { id: 'wallLow', art: 'wallLow', solid: true },
   wallCap: { id: 'wallCap', art: 'wallCap', solid: true },
+  flagstone: { id: 'flagstone', art: 'flagstone' },
+  flagstoneB: { id: 'flagstoneB', art: 'flagstoneB' },
+  carpetV: { id: 'carpetV', art: 'carpetV' },
+  bookWall: { id: 'bookWall', art: 'bookWall', solid: true },
+  wallMass: { id: 'wallMass', art: 'wallMass', solid: true },
 };
 
 export const GROUND_CHARS: Record<string, string> = {
@@ -37,10 +43,15 @@ export const GROUND_CHARS: Record<string, string> = {
   M: 'mossB',
   l: 'leaf',
   p: 'woodFloor',
+  s: 'flagstone',
+  S: 'flagstoneB',
+  r: 'carpetV',
 };
 
 export const OBJECT_CHARS: Record<string, string> = {
   W: 'wallUp',
   w: 'wallLow',
   '#': 'wallCap',
+  B: 'bookWall',
+  X: 'wallMass',
 };
