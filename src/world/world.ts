@@ -94,7 +94,7 @@ export class World {
   fade = 0;
   /** Map name banner timer, counts down after entering a map. */
   banner = 0;
-  textSpeed = 0.5;
+  textSpeed = 0.8;
 
   private pending: { map: string; spawn: string } | null = null;
   private fadeT = 0;

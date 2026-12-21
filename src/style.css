@@ -164,3 +164,17 @@ noscript {
 .tc-next {
   right: calc(max(12px, env(safe-area-inset-right)) + 62px);
 }
+
+/* Before combat exists, only A, B and menu are shown, stacked in the right-hand
+   margin so they stay off the dialogue box. */
+.tc[data-layout='basic'] .tc-g,
+.tc[data-layout='basic'] .tc-s,
+.tc[data-layout='basic'] .tc-c,
+.tc[data-layout='basic'] .tc-prev,
+.tc[data-layout='basic'] .tc-next {
+  display: none;
+}
+.tc[data-layout='basic'] .tc-b {
+  right: calc(max(18px, env(safe-area-inset-right)) + 8px);
+  bottom: calc(max(28px, env(safe-area-inset-bottom)) + 100px);
+}

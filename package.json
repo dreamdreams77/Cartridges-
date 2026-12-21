@@ -15,7 +15,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "shot": "node tools/shot.mjs"
+    "shot": "node tools/shot.mjs",
+    "build:single": "npm run build && node tools/singlefile.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

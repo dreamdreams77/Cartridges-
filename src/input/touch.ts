@@ -2,7 +2,11 @@ import type { Action } from './actions';
 import type { InputManager } from './manager';
 import { stickVector } from './stick';
 
+/** 'basic' shows only A, B and menu. 'full' adds guard, special, chip and hero swap (for combat). */
+export type TouchLayout = 'basic' | 'full';
+
 export interface TouchHandle {
+  setLayout(layout: TouchLayout): void;
   show(): void;
   hide(): void;
   readonly visible: boolean;
@@ -38,6 +42,7 @@ export function attachTouch(root: HTMLElement, input: InputManager, opts: { auto
   const wrap = document.createElement('div');
   wrap.className = 'tc';
   wrap.hidden = true;
+  wrap.dataset.layout = 'basic';
   wrap.setAttribute('aria-hidden', 'true');
 
   const zone = document.createElement('div');
@@ -122,6 +127,9 @@ export function attachTouch(root: HTMLElement, input: InputManager, opts: { auto
   const handle: TouchHandle = {
     get visible() {
       return !wrap.hidden;
+    },
+    setLayout(layout) {
+      wrap.dataset.layout = layout;
     },
     show() {
       wrap.hidden = false;

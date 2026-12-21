@@ -44,19 +44,28 @@ Keyboard bindings are stored as an override table and will be remappable in the 
 
 ## Status
 
-Part 1 (foundation) is in progress.
+**Part 1 (foundation and a playable prototype) is done.** The rest of the game is not built yet.
 
-Working and tested:
+You can play today: a title screen with Continue and New Game, the studio where the story starts, Continue Town with three people to talk to, a north gate, and the first stretch of the Green Memory forest. Walking, talking, reading signs, map changes with fades, and autosave all work, on keyboard and on touch.
+
+Working and tested (140 tests):
 * Fixed 60 Hz simulation, deterministic seeded RNG, event bus
-* Action-mapped input: keyboard, floating-stick touch overlay, per-step input frames
+* Action-mapped input: keyboard, floating-stick touch overlay (A, B and menu for now), per-step input frames
 * 320x180 crisp pixel renderer with automatic integer scaling
-* Hand-authored bitmap font and a parsed pixel-art pipeline
+* Hand-authored art: 13 tiles, 5 characters with 4 directions and a walk cycle, 23 props, a bitmap font
+* World simulation: pixel-accurate collision with corner slipping, wandering NPCs, flag-driven conversations, map transitions
+* Every map is checked by tests: grids are well formed, spawns are walkable, exits, signs and people are reachable, and the player cannot leave the map
+* Saves: three slots, checksum, write-verify-then-replace, automatic backup and recovery, export and import (not exposed in the UI yet)
 
-Not built yet: world maps, combat, party, chips, quests, saves, audio. See `docs/ARCHITECTURE.md` and `docs/ART_BIBLE.md`.
+Not built yet: combat, the party, Game Changer chips, quests, the dungeon and boss, the other regions, audio, options, accessibility settings and the gift screens. See `docs/ARCHITECTURE.md` and `docs/ART_BIBLE.md`.
 
 ## Save data
 
-Not implemented yet. Planned: three slots in browser storage with backup, plus export and import to a file.
+The game autosaves when you arrive somewhere new and after each conversation, to browser storage (one slot is used so far, the format supports three). If a save is damaged the game restores the previous one and tells you. If the browser will not store anything (some private modes) you are told on the title screen. Export and import are implemented in `src/save/store.ts` and tested, with a settings screen to follow.
+
+## Single-file build
+
+`npm run build:single` writes `dist-single/index.html`, one self-contained file (about 80 kB) that runs offline, including straight from a folder.
 
 ## Licence
 
