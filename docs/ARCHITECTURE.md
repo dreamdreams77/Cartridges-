@@ -67,3 +67,11 @@ Frame-based and deterministic. A fight is a state machine per hero (idle, attack
 ## Third-party code
 
 No third-party code or art ships in the game, and the game has no runtime dependencies. Three MIT-licensed projects by the repository's author (webgl-crt-shader, pixel-vfx-codex, Image-to-Pixel) were studied as possible tools; none is integrated yet. See `THIRD_PARTY_NOTICES.md`.
+
+## Developer tooling
+
+* **Recording and replay** (`src/dev/replay.ts`). A `Recording` is a save snapshot plus one packed `InputFrame` per step. `simulate()` plays one headless; `stateHash()` fingerprints everything that can differ (positions, enemies, flags, party, RNG state, dialogue). Two runs of the same recording must give the same hash, and `tests/dev.test.ts` enforces that. The game feeds a recording back through `Game.playFrames`, into an `ephemeral` `WorldScene` that never writes to the save slot.
+* **Console** (`src/dev/console.ts`, exposed as `window.cz`). Works through the world's normal public methods (`give`, `load`, `unlockHero`, flags). The one exception is `god`, a debug flag on `Combat` that is never saved.
+* **Gamepad** (`src/input/gamepad.ts`). `readPad` is a pure mapping from a standard-layout pad to actions; `GamepadPoller` diffs it each step and calls the same `InputManager.press/release/setStick` that the keyboard and touch use, so nothing downstream knows which device you are using.
+* **CRT filter** (`src/render/crt.ts`). A second canvas, exactly over the game canvas, that draws the 320x180 back buffer through a fragment shader. It owns its failure handling and reports `active`; `Game` falls back to scanlines when it is not.
+* **Build info** (`src/dev/build.ts`, injected by `vite.config.ts`). Commit, date and size facts come from the build itself.
