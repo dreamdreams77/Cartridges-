@@ -181,6 +181,7 @@ export class WorldScene implements Scene {
         idle: (h) => this.assets.character(h).idle.down,
         toasts: w.toasts,
         tick,
+        touch: this.game?.touch.visible ?? false,
       });
     }
     if (this.callout) drawCallout(g, this.callout.text, this.callout.sub, this.callout.t, this.callout.total, this.callout.color);
@@ -293,12 +294,12 @@ export class WorldScene implements Scene {
 
     if (w.mapDef.dark) {
       const lit = w.party.hasChip('lantern_patch');
-      const windows = [{ x: w.player.x - g.camX, y: w.player.y - 10 - g.camY, r: lit ? 92 : 36 }];
+      const windows = [{ x: w.player.x - g.camX, y: w.player.y - 10 - g.camY, r: lit ? 92 : 44 }];
       for (const p of w.props) {
         const l = p.def.light;
         if (l) windows.push({ x: p.x + l.x - g.camX, y: p.y + l.y - g.camY, r: Math.round(l.r * 0.9) });
       }
-      this.dark.draw(g, windows, lit ? 0.82 : 0.94);
+      this.dark.draw(g, windows, lit ? 0.82 : 0.9);
     }
 
     for (const p of w.props) {

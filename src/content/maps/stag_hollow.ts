@@ -9,8 +9,15 @@ import { Grid, tiles } from './build';
 const W = 24;
 const H = 20;
 const g = new Grid(W, H, ';');
-g.rect(4, 3, 19, 16, 'l'); // the fallen leaves the arena sits on
-g.rect(5, 4, 18, 15, 'M');
+// Darker moss for the arena, with drifts of fallen leaves rather than a ruled border.
+g.rect(4, 3, 19, 16, 'M');
+for (let y = 3; y <= 16; y++) {
+  for (let x = 4; x <= 19; x++) {
+    const edge = x === 4 || x === 19 || y === 3 || y === 16;
+    const h = (x * 73 + y * 151 + x * y * 7) % 11;
+    if (edge ? h < 5 : h === 0) g.set(x, y, 'l');
+  }
+}
 g.line([[11, 19], [11, 15]], 'd', 2);
 
 const feature: PropPlacement[] = [

@@ -16,6 +16,7 @@ d.objects.rect(15, 8, 15, 8, '#');
 const props: PropPlacement[] = [
   onTile('pillar', 7, 6, 16, 32),
   onTile('candelabra', 4, 4, 16, 24),
+  onTile('candelabra', 13, 6, 16, 24),
   { prop: 'bookPile', x: 100, y: 120 },
   { prop: 'bookPile', x: 190, y: 98 },
   { prop: 'libShelf', x: 144, y: 100 },

@@ -46,29 +46,30 @@ export function drawHud(g: Gfx, assets: Assets, s: HudState): void {
   const hp = party.hp(hero);
 
   // ------------------------------------------------------------- hero panel
+  // Four rows, none touching: name and level, health bar, health number, team meter.
   const px = 5;
   const py = 5;
-  g.panel(px - 3, py - 3, 108, 36, '#241a35');
+  g.panel(px - 3, py - 3, 108, 42, '#241a35');
   portrait(g, s.idle(hero), px, py, false);
   g.text(def.name, px + 21, py - 1, '#ffd45c');
   const lv = `LV ${party.level}`;
   g.text(lv, px + 100 - g.font.width(lv), py - 1, '#cfc4de');
-  // health, with the number inside the bar's own row
   const frac = hp / st.maxHp;
   bar(g, px + 21, py + 9, 78, 6, frac, frac > 0.35 ? '#e0524d' : '#ff7ab8', '#58467a', '#ff9a8a');
-  const hpText = `${Math.ceil(hp)}/${st.maxHp}`;
-  g.text(hpText, px + 21 + 78 - g.font.width(hpText), py + 17, '#f4eef8');
-  // experience: a thin line under the portrait row
+  // experience: a thin line right under the health bar
   const nextXp = XP_FOR_LEVEL[Math.min(MAX_LEVEL, party.level + 1)] ?? 0;
   const baseXp = XP_FOR_LEVEL[party.level] ?? 0;
   const xpFrac = party.level >= MAX_LEVEL ? 1 : (party.xp - baseXp) / Math.max(1, nextXp - baseXp);
-  bar(g, px + 21, py + 26, 52, 1, xpFrac, '#5fd4d0', '#3a2d52');
+  g.rect(px + 21, py + 17, 78, 1, '#3a2d52');
+  g.rect(px + 21, py + 17, Math.round(78 * Math.max(0, Math.min(1, xpFrac))), 1, '#5fd4d0');
+  const hpText = `${Math.ceil(hp)}/${st.maxHp}`;
+  g.text(hpText, px + 21, py + 19, '#f4eef8');
 
   // the other hero, small, with a swap hint
   const other = party.available.find((h) => h !== hero);
   if (other) {
     const ox = px + 1;
-    const oy = py + 38;
+    const oy = py + 44;
     portrait(g, s.idle(other), ox, oy, true);
     const ofrac = party.hp(other) / party.stats(other).maxHp;
     bar(g, ox + 20, oy + 6, 24, 3, ofrac, '#a8303e', '#3a2d52');
@@ -76,16 +77,17 @@ export function drawHud(g: Gfx, assets: Assets, s: HudState): void {
   }
 
   // ------------------------------------------------------------- team meter
-  const mx = px + 21;
-  const my = py + 21;
+  const my = py + 30;
   const full = combat.meter >= METER_MAX;
   const mf = combat.meter / METER_MAX;
   const pulse = full && (tick >> 3) % 2 === 0;
-  bar(g, mx + 56, my + 1, 22, 4, mf, pulse ? '#fff0a8' : '#ffd45c', '#3a2d52', '#fff0a8');
-  g.text(full ? 'READY' : 'TEAM', mx, my - 0, full ? '#ffd45c' : '#8a78a8');
+  const label = full ? 'READY' : 'TEAM';
+  g.text(label, px + 21, my - 2, full ? '#ffd45c' : '#8a78a8');
+  const mbx = px + 21 + g.font.width('READY') + 4;
+  bar(g, mbx, my, px + 99 - mbx, 4, mf, pulse ? '#fff0a8' : '#ffd45c', '#3a2d52', '#fff0a8');
 
   // ------------------------------------------------------------- chip slots
-  drawChips(g, assets, party, combat, tick);
+  drawChips(g, assets, party, combat, tick, Boolean(s.touch));
 
   // ------------------------------------------------------------- boss bar
   const boss = combat.enemies.find((e) => e.def.boss && !e.dead);
@@ -95,10 +97,11 @@ export function drawHud(g: Gfx, assets: Assets, s: HudState): void {
   drawToasts(g, s.toasts);
 }
 
-function drawChips(g: Gfx, assets: Assets, party: Party, combat: Combat, tick: number): void {
+function drawChips(g: Gfx, assets: Assets, party: Party, combat: Combat, tick: number, touch: boolean): void {
   const slots = ['world', 'combat', 'utility'] as const;
   const hints = ['', 'E', ''];
-  const x0 = SCREEN_W - 5 - 3 * 17;
+  // On a phone the swap and menu buttons sit over the top-right corner, so the chips move beside the hero panel.
+  const x0 = touch ? 116 : SCREEN_W - 5 - 3 * 17;
   slots.forEach((slot, i) => {
     const x = x0 + i * 17;
     const y = 5;

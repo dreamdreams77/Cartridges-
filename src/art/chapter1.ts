@@ -13,29 +13,30 @@ export interface Art {
 
 // ------------------------------------------------------------------- tiles
 
+/**
+ * Square slabs in a plain grid, dark and low contrast. Deliberately not a
+ * brick bond: a floor you walk on must not read as the wall you cannot.
+ */
 function flagstone(variant: number): string[] {
   const c = new PCanvas(16, 16);
-  c.rect(0, 0, 16, 16, 'C');
-  for (let row = 0; row < 2; row++) {
-    const y = row * 8;
-    const off = (row + variant) % 2 === 0 ? 0 : 8;
-    for (let k = -1; k < 2; k++) {
-      const x = off + k * 16;
-      // slab with a lit top-left edge and mortar on the right and bottom
-      c.rect(x + 1, y + 1, 14, 6, 'c');
-      c.rect(x + 1, y + 1, 14, 1, 'A');
-      c.rect(x + 1, y + 1, 1, 6, 'A');
-      c.rect(x, y + 7, 16, 1, 'K');
-      c.rect(x + 15, y, 1, 8, 'K');
+  c.rect(0, 0, 16, 16, 'K');
+  for (let gy = 0; gy < 2; gy++) {
+    for (let gx = 0; gx < 2; gx++) {
+      const x = gx * 8;
+      const y = gy * 8;
+      const lift = (gx + gy + variant) % 3 === 0; // the odd slab, a shade off
+      c.rect(x, y, 7, 7, lift ? 'd' : 'C');
+      c.rect(x, y, 7, 1, lift ? 'C' : 'c');
+      c.rect(x, y, 1, 7, lift ? 'C' : 'c');
+      c.rect(x + 6, y + 1, 1, 6, 'd');
+      c.rect(x + 1, y + 6, 6, 1, 'd');
     }
   }
-  // chips and cracks
-  const specks: Array<[number, number]> = variant ? [[3, 4], [11, 12], [6, 13]] : [[5, 3], [12, 5], [2, 11]];
-  for (const [x, y] of specks) c.px(x, y, 'C');
+  // chips, and on the cracked variant one crack running across two slabs
+  const specks: Array<[number, number]> = variant ? [[3, 3], [11, 12], [5, 13]] : [[4, 4], [12, 5], [2, 11]];
+  for (const [x, y] of specks) c.px(x, y, 'd');
   if (variant) {
-    c.px(9, 3, 'C');
-    c.px(10, 4, 'C');
-    c.px(10, 5, 'C');
+    for (const [x, y] of [[9, 2], [10, 3], [10, 4], [11, 5], [11, 6]] as const) c.px(x, y, 'K');
   }
   return c.rows();
 }
