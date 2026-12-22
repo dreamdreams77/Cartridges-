@@ -251,6 +251,29 @@ function house(): string[] {
 
 const houseRows = house();
 
+/** A house somebody lives in: the same front, with the door standing open and firelight inside. */
+function home(): string[] {
+  const c = new PCanvas(48, 48).blit(0, 0, houseRows);
+  // the way in: dark at the top, warm toward the floor
+  c.rect(20, 25, 8, 21, 'F');
+  c.rect(21, 26, 6, 20, 'K');
+  c.rect(21, 34, 6, 5, 'f');
+  c.rect(21, 39, 6, 4, 'O');
+  c.rect(21, 43, 6, 3, 'Y');
+  c.rect(23, 41, 3, 2, 'Y');
+  c.rect(23, 44, 3, 2, 'y');
+  // the door, swung out against the wall
+  c.rect(16, 26, 5, 20, 'k');
+  c.rect(17, 27, 3, 18, 'E');
+  c.rect(17, 27, 1, 18, 'e');
+  c.rect(17, 33, 3, 1, 'f');
+  c.rect(17, 40, 3, 1, 'f');
+  c.px(17, 37, 'y');
+  // light on the step
+  c.rect(20, 46, 8, 1, 'y');
+  return c.rows();
+}
+
 function voidHouse(frame: number): string[] {
   const c = new PCanvas(48, 48);
   const solid = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < 48 && y < 48 && (houseRows[y] as string)[x] !== '.';
@@ -443,6 +466,161 @@ function rug(): string[] {
   return c.rows();
 }
 
+// ------------------------------------------------------------ inside the town's houses
+
+function bed(): string[] {
+  const c = new PCanvas(24, 36);
+  // headboard
+  c.slab(0, 0, 24, 11, 'E', 'k', 'e', 'f');
+  c.rect(5, 2, 1, 7, 'f');
+  c.rect(12, 2, 1, 7, 'f');
+  c.rect(18, 2, 1, 7, 'f');
+  // mattress and pillow
+  c.slab(1, 8, 22, 26, 'w', 'k', 'W', 'l');
+  c.slab(5, 9, 14, 7, 'W', 'l', 'W', 'w');
+  // blanket, turned down at the top
+  c.rect(2, 18, 20, 15, 'P');
+  c.rect(2, 18, 20, 3, 'p');
+  c.rect(2, 21, 20, 1, 'u');
+  c.rect(2, 21, 1, 12, 'p');
+  c.rect(20, 22, 2, 11, 'u');
+  for (const [x, y] of [[6, 25], [12, 25], [17, 25], [9, 29], [15, 29]] as const) c.px(x, y, 'y');
+  // footboard
+  c.slab(0, 31, 24, 5, 'E', 'k', 'e', 'f');
+  return c.rows();
+}
+
+function hearth(frame: number): string[] {
+  const c = new PCanvas(32, 36);
+  // chimney breast and mantel
+  c.slab(3, 0, 26, 34, 'A', 'k', 'a', 'c');
+  for (const [x, y, w] of [[4, 5, 9], [15, 5, 13], [4, 24, 4], [24, 24, 4], [4, 29, 4], [24, 29, 4]] as const) c.rect(x, y, w, 1, 'c');
+  c.rect(13, 2, 1, 3, 'c');
+  c.rect(20, 1, 1, 4, 'c');
+  c.slab(0, 9, 32, 5, 'e', 'k', 'W', 'E');
+  // two cups on the mantel
+  c.slab(7, 5, 5, 5, 'w', 'k', 'W', 'l');
+  c.slab(20, 5, 5, 5, 't', 'k', 'W', 'T');
+  // the opening
+  c.rect(8, 15, 16, 18, 'k');
+  c.rect(9, 16, 14, 16, 'F');
+  c.rect(9, 16, 14, 4, 'K');
+  // kettle on its hook
+  c.rect(15, 15, 1, 3, 'c');
+  c.slab(12, 17, 8, 5, 'C', 'k', 'c', 'K');
+  c.px(20, 18, 'k');
+  // fire
+  const f = frame === 0
+    ? ['....y.....', '..y.yy..y.', '.oyyWyyoy.', '.ooyyyyoo.', 'rooyyyyoor']
+    : ['.....y....', '.y..yy.y..', '.yoyyWyyo.', '.ooyyyyoo.', 'rooyyyyoor'];
+  c.blit(11, 24, f);
+  // logs and hearthstone
+  c.rect(10, 29, 12, 3, 'f');
+  c.rect(10, 29, 12, 1, 'E');
+  c.px(13, 30, 'o');
+  c.px(18, 30, 'r');
+  c.slab(1, 32, 30, 4, 'c', 'k', 'A', 'C');
+  return c.rows();
+}
+
+/** Mabel's desk. The open book is blank until its names come back. */
+function recordDesk(names: boolean): string[] {
+  const c = new PCanvas(40, 30);
+  // the desk
+  c.slab(0, 9, 40, 9, 'E', 'k', 'e', 'f');
+  c.rect(0, 17, 40, 13, 'k');
+  c.rect(1, 17, 38, 12, 'f');
+  c.rect(1, 17, 38, 1, 'E');
+  for (const x of [3, 26]) {
+    c.slab(x, 19, 11, 9, 'E', 'k', 'e', 'f');
+    c.px(x + 5, 23, 'y');
+  }
+  c.rect(16, 19, 8, 11, 'k');
+  // the book, open flat
+  c.slab(10, 4, 20, 11, 'R', 'k', 'r', 'q');
+  c.rect(11, 4, 9, 9, 'W');
+  c.rect(21, 4, 8, 9, 'W');
+  c.rect(20, 4, 1, 10, 'l');
+  c.rect(11, 12, 9, 1, 'w');
+  c.rect(21, 12, 8, 1, 'w');
+  if (names) {
+    c.rect(12, 6, 5, 1, 'm');
+    c.rect(12, 8, 7, 1, 'm');
+    c.blit(14, 9, ['.y.', 'yyy', '.y.']);
+  }
+  // ink and quill
+  c.slab(33, 7, 5, 6, 'n', 'k', 'b', 'k');
+  c.blit(33, 0, ['...WW', '..WWw', '..Ww.', '.Ww..', '.l...', '.l...', '.l...']);
+  // a stack of finished books
+  c.slab(2, 9, 7, 3, 'b', 'k');
+  c.slab(3, 6, 6, 4, 'g', 'k');
+  return c.rows();
+}
+
+function cottageWindow(): string[] {
+  const c = new PCanvas(24, 22);
+  c.slab(0, 0, 24, 19, 'e', 'k', 'W', 'E');
+  c.rect(3, 3, 18, 13, 't');
+  c.rect(3, 3, 18, 3, 'W');
+  c.rect(3, 12, 18, 4, 'g');
+  c.rect(3, 14, 18, 2, 'G');
+  c.rect(7, 10, 4, 3, 'G');
+  c.rect(11, 3, 2, 13, 'e');
+  c.rect(3, 9, 18, 1, 'e');
+  // curtains
+  for (const [x, d] of [[2, 1], [18, -1]] as const) {
+    c.rect(x, 2, 4, 9, 'r');
+    c.rect(x + (d > 0 ? 0 : 3), 2, 1, 14, 'R');
+    c.rect(x + (d > 0 ? 0 : 2), 11, 2, 4, 'r');
+  }
+  c.rect(1, 1, 22, 2, 'R');
+  c.rect(0, 18, 24, 3, 'k');
+  c.rect(1, 18, 22, 2, 'e');
+  return c.rows();
+}
+
+/** Pip's crayon drawings: a fountain with water in it, a smiling forest, and the newest one. */
+function drawings(visitor: boolean): string[] {
+  const c = new PCanvas(48, 20);
+  c.rect(0, 1, 48, 1, 'l');
+  c.slab(1, 1, 14, 16, 'W', 'k');
+  c.slab(17, 2, 14, 16, 'W', 'k');
+  c.slab(33, 1, 14, 16, 'W', 'k');
+  c.blit(3, 4, ['....t.....', '..t.t.t...', '.t..t..t..', '....t.....', '.bbbbbbb..', '..bbbbb...', '...aaa....', '..aaaaa...']);
+  c.blit(19, 5, ['.gg....gg.', 'gggg..gggg', 'gkgg..gkgg', '.gg....gg.', '.E.k..k.E.', '.E..kk..E.', '..........', 'GGGGGGGGGG']);
+  if (visitor) c.blit(37, 4, ['.ff...', '.ffff.', '.ssss.', '.rrrr.', '.rbbr.', '..bb..', '..bb..', '..dd..', '.dd.d.']);
+  // a crayon left ready on the string
+  else c.blit(38, 8, ['..o', '.o.', 'k..']);
+  for (const x of [8, 24, 40]) c.rect(x, 0, 1, 3, 'y');
+  return c.rows();
+}
+
+function lanternHook(lit: number): string[] {
+  const c = new PCanvas(16, 24);
+  // the shape it left on the wall
+  c.rect(4, 8, 8, 11, 'k');
+  c.rect(5, 7, 6, 13, 'k');
+  c.rect(5, 9, 6, 9, 'K');
+  c.slab(5, 0, 6, 4, 'E', 'k', 'e');
+  c.rect(7, 3, 2, 4, 'A');
+  c.px(9, 6, 'A');
+  if (lit === 0) return c.rows();
+  c.rect(6, 5, 4, 2, 'r');
+  c.slab(3, 7, 10, 13, 'a', 'k', 'W', 'c');
+  c.rect(5, 9, 6, 8, lit === 1 ? 'y' : 'Y');
+  c.rect(7, 11, 2, 5, 'W');
+  c.px(11, 17, 'c');
+  c.rect(4, 19, 8, 2, 'k');
+  c.rect(3, 6, 1, 4, 'r');
+  return c.rows();
+}
+
+const doormat: string[] = new PCanvas(24, 10)
+  .slab(0, 0, 24, 10, 'O', 'k', 'o', 'R')
+  .rect(3, 3, 18, 1, 'Y')
+  .rect(3, 6, 18, 1, 'Y')
+  .rows();
+
 function studioWindow(): string[] {
   const c = new PCanvas(32, 24);
   c.slab(0, 0, 32, 24, 'F', 'k', 'f', 'k');
@@ -573,6 +751,7 @@ export const PROP_ART: Readonly<Record<string, PropArt>> = {
   fenceH: { frames: [fenceH] },
   lamp: { frames: [lamp(false), lamp(true)], speed: 38 },
   house: { frames: [houseRows] },
+  home: { frames: [home()] },
   voidHouse: { frames: [voidHouse(0), voidHouse(1)], speed: 14 },
   fountain: { frames: [fountain()] },
   gate: { frames: [gate()] },
@@ -583,6 +762,16 @@ export const PROP_ART: Readonly<Record<string, PropArt>> = {
   rug: { frames: [rug()] },
   studioWindow: { frames: [studioWindow()] },
   poster: { frames: [poster] },
+  bed: { frames: [bed()] },
+  hearth: { frames: [hearth(0), hearth(1)], speed: 16 },
+  recordDesk: { frames: [recordDesk(false)] },
+  recordDeskNamed: { frames: [recordDesk(true)] },
+  cottageWindow: { frames: [cottageWindow()] },
+  drawings: { frames: [drawings(false)] },
+  drawingsVisitor: { frames: [drawings(true)] },
+  lanternHook: { frames: [lanternHook(0)] },
+  lanternHung: { frames: [lanternHook(1), lanternHook(2)], speed: 30 },
+  doormat: { frames: [doormat] },
   arcade: { frames: [arcade] },
   consoleTv: { frames: [consoleTv(0), consoleTv(1)], speed: 26 },
   ...chapter1Props(fountain()),

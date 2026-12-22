@@ -379,7 +379,7 @@ export class World implements CombatHost {
     if (!talked) this.combat.update(input);
     if (this.state !== 'play') return;
     this.updateNpcs();
-    this.checkExits();
+    this.checkExits(input);
     this.checkTriggers();
     this.collectItems();
     if (this.tick % 15 === 0) this.refreshQuests();
@@ -524,6 +524,10 @@ export class World implements CombatHost {
         return true;
       }
       case 'interact': {
+        if (t.def.goto) {
+          this.beginTransition(t.def.goto.map, t.def.goto.spawn);
+          return true;
+        }
         const id = t.def.choices ? this.pickChoice(t.def.choices) : t.def.dialogue;
         if (!id) return false;
         this.startDialogue(id, null);
@@ -739,10 +743,14 @@ export class World implements CombatHost {
     this.prompt = null;
   }
 
-  private checkExits(): void {
+  private checkExits(input: InputFrame): void {
     const feet = feetRect(this.player.x, this.player.y);
     for (const e of this.mapDef.exits ?? []) {
       if (e.needs && !this.flags.has(e.needs)) continue;
+      if (e.push) {
+        const v = DIR_VEC[e.push];
+        if (this.player.facing !== e.push || input.move.x * v.x + input.move.y * v.y <= 0) continue;
+      }
       if (rectsOverlap(feet, e.rect)) {
         this.beginTransition(e.to, e.spawn);
         return;

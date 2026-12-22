@@ -35,6 +35,13 @@ export const PROPS: Record<string, PropDef> = {
     solid: [{ x: 0, y: 14, w: 48, h: 34 }],
     shadow: 'xl', shadowAt: { x: 0, y: 38 },
   },
+  /** A house you can walk into. The door is an exit on the map, in front of the step. */
+  home: {
+    art: 'home', w: 48, h: 48,
+    solid: [{ x: 0, y: 14, w: 48, h: 34 }],
+    shadow: 'xl', shadowAt: { x: 0, y: 38 },
+    light: { x: 24, y: 42, r: 26, color: '#ffb050' },
+  },
   voidHouse: {
     art: 'voidHouse', w: 48, h: 48,
     solid: [{ x: 0, y: 14, w: 48, h: 34 }],
@@ -60,6 +67,23 @@ export const PROPS: Record<string, PropDef> = {
   rug: { art: 'rug', w: 48, h: 32, layer: 'floor' },
   studioWindow: { art: 'studioWindow', w: 32, h: 24, layer: 'floor' },
   poster: { art: 'poster', w: 16, h: 24, layer: 'floor' },
+  bed: { art: 'bed', w: 24, h: 36, solid: [{ x: 0, y: 8, w: 24, h: 27 }] },
+  pipBed: {
+    art: 'bed', w: 24, h: 36, solid: [{ x: 0, y: 8, w: 24, h: 27 }],
+    swap: { '#d04a98': '#3a9cb4', '#ff7ab8': '#5fd4d0', '#8a2f78': '#3a5cb0' },
+  },
+  hearth: {
+    art: 'hearth', w: 32, h: 36, solid: [{ x: 0, y: 14, w: 32, h: 21 }],
+    light: { x: 16, y: 26, r: 44, color: '#ffb050' },
+  },
+  recordDesk: { art: 'recordDesk', w: 40, h: 30, solid: [{ x: 0, y: 14, w: 40, h: 15 }] },
+  recordDeskNamed: { art: 'recordDeskNamed', w: 40, h: 30, solid: [{ x: 0, y: 14, w: 40, h: 15 }] },
+  cottageWindow: { art: 'cottageWindow', w: 24, h: 22, layer: 'floor' },
+  drawings: { art: 'drawings', w: 48, h: 20, layer: 'floor' },
+  drawingsVisitor: { art: 'drawingsVisitor', w: 48, h: 20, layer: 'floor' },
+  lanternHook: { art: 'lanternHook', w: 16, h: 24, layer: 'floor' },
+  lanternHung: { art: 'lanternHung', w: 16, h: 24, layer: 'floor', light: { x: 8, y: 13, r: 34, color: '#ffd45c' } },
+  doormat: { art: 'doormat', w: 24, h: 10, layer: 'floor' },
   arcade: {
     art: 'arcade', w: 16, h: 32,
     solid: [{ x: 0, y: 16, w: 16, h: 15 }],
