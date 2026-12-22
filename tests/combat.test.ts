@@ -240,7 +240,7 @@ describe('defence', () => {
 });
 
 describe('heroes and the team meter', () => {
-  it('with only Rook, swapping does nothing', () => {
+  it('with only Malachi, swapping does nothing', () => {
     const w = arena([]);
     w.party.heroes.morrow.unlocked = false;
     w.update(press('next'));

@@ -11,6 +11,7 @@ import { Combat, type CombatHost, type Enemy } from '../combat/combat';
 /** With touch assist on, an enemy this close makes A attack instead of talk. */
 export const ASSIST_TALK_RADIUS = 72;
 import { ENEMIES } from '../combat/enemies';
+import { HEROES } from '../combat/heroes';
 import { Party } from '../combat/party';
 import { QUESTS, QUEST_ORDER, questState, type QuestState } from '../content/quests';
 import { ITEMS } from '../content/items';
@@ -625,13 +626,13 @@ export class World implements CombatHost {
       const cur = ITEMS[this.party.gear[def.hero].weapon];
       if (!cur || (def.atk ?? 0) > (cur.atk ?? 0)) {
         this.party.equip(def.hero, item);
-        this.toast(`${def.hero === 'rook' ? 'Rook' : 'Morrow'} equips ${def.name}`);
+        this.toast(`${HEROES[def.hero].name} equips ${def.name}`);
       }
     } else if (def.kind === 'charm') {
       const who = this.party.available.find((h) => !this.party.gear[h].charm);
       if (who) {
         this.party.equip(who, item);
-        this.toast(`${who === 'rook' ? 'Rook' : 'Morrow'} wears ${def.name}`);
+        this.toast(`${HEROES[who].name} wears ${def.name}`);
       }
     }
   }
@@ -641,7 +642,7 @@ export class World implements CombatHost {
     if (!h || h.unlocked) return;
     h.unlocked = true;
     h.hp = this.party.stats(id as 'rook' | 'morrow').maxHp;
-    this.toast(`${id === 'morrow' ? 'Morrow' : 'Rook'} joins the party`);
+    this.toast(`${HEROES[id as 'rook' | 'morrow'].name} joins the party`);
   }
 
   give(g: Grant): void {
