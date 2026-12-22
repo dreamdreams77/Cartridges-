@@ -58,6 +58,9 @@ export class WorldScene implements Scene, TouchWorld {
   private animatedTiles: Array<{ x: number; y: number; art: AnimatedDrawable }> = [];
 
   private game: Game | null = null;
+  /** When this scene last wrote the slot, and what it wrote. */
+  private savedAt = 0;
+  private savedWorld = '';
   /** Shown briefly when a save could not be written. */
   private saveWarning = 0;
   private callout: Callout | null = null;
@@ -103,6 +106,17 @@ export class WorldScene implements Scene, TouchWorld {
 
   exit(game: Game): void {
     if (game.touchWorld === this) game.touchWorld = null;
+  }
+
+  /**
+   * Leaving, perhaps for good: keep everything since the last autosave. But only over our own save:
+   * if the slot has changed since, another tab got further or someone erased it, and that stands.
+   */
+  onHide(game: Game): void {
+    if (JSON.stringify(this.world.snapshot()) === this.savedWorld) return;
+    const slot = game.saves.read(0);
+    if (this.savedAt > 0 && (slot.kind !== 'ok' || slot.data.savedAt !== this.savedAt)) return;
+    this.save();
   }
 
   // ------------------------------------------------------------- touch targeting
@@ -256,6 +270,7 @@ export class WorldScene implements Scene, TouchWorld {
         break;
       case 'bossDefeated':
         say('REMEMBERED', 'The Forgotten Stag is forgotten no more.', '#5fd4d0', 200);
+        this.save();
         break;
       case 'gameOver':
         say('KNOCKED OUT', 'The cartridge rewinds a little.', '#e0524d', 150);
@@ -265,10 +280,10 @@ export class WorldScene implements Scene, TouchWorld {
     }
   }
 
-  /** Write the current state to the save slot. Skipped while a map change is in flight. */
+  /** Write the current state to the save slot. */
   save(): void {
     const g = this.game;
-    if (!g || this.ephemeral || this.world.state === 'fadeOut') return;
+    if (!g || this.ephemeral) return;
     const data: SaveData = {
       version: SAVE_VERSION,
       savedAt: Date.now(),
@@ -276,7 +291,10 @@ export class WorldScene implements Scene, TouchWorld {
       world: this.world.snapshot(),
     };
     const r = g.saves.write(0, data);
-    if (!r.ok) {
+    if (r.ok) {
+      this.savedAt = data.savedAt;
+      this.savedWorld = JSON.stringify(data.world);
+    } else {
       console.warn(`Save failed: ${r.error}`);
       this.saveWarning = 240;
     }
@@ -291,6 +309,8 @@ export class WorldScene implements Scene, TouchWorld {
       return;
     }
     this.world.update(input);
+    // That step may have put the ending on top. The music and the buttons are its business now.
+    if (game.scenes.top !== this) return;
     if (this.world.dialogue && !this.world.dialogue.isClosed) {
       const now = `${this.world.dialogue.index}:${Math.floor(this.world.dialogue.visible.length / 3)}`;
       if (now !== before && this.world.dialogue.visible.length > 0) game.audio.sfx('blip');

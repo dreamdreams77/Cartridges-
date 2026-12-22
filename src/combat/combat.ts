@@ -91,6 +91,8 @@ export interface Pickup {
   y: number;
   kind: 'heart' | 'item';
   item?: string;
+  /** A one-time drop. It waits for you, and `drop.<once>` is set when you pick it up, not when it falls. */
+  once?: string;
   n: number;
   t: number;
 }
@@ -198,6 +200,8 @@ export class Combat {
   /** Screen shake strength, decays on its own. */
   shake = 0;
   tick = 0;
+  /** Buttons pressed while the picture was frozen on a hit. They count on the next step that runs. */
+  private latePresses = 0;
   private nextId = 1;
   readonly fight: PlayerFight = {
     state: 'free',
@@ -263,6 +267,7 @@ export class Combat {
     this.fx = [];
     this.hitstop = 0;
     this.shake = 0;
+    this.latePresses = 0;
     const f = this.fight;
     f.state = this.party.hp() > 0 ? 'free' : 'down';
     f.t = 0;
@@ -273,7 +278,11 @@ export class Combat {
     f.comboReset = 0;
     f.comboStep = 0;
     for (const s of spawns) {
-      if (s.uid && this.host.flags.has(`dead.${s.uid}`)) continue;
+      if (s.uid && this.host.flags.has(`dead.${s.uid}`)) {
+        // Gone for good, but anything it left that you never picked up is still lying there.
+        for (const d of ENEMIES[s.type]?.drops ?? []) if (d.once && !this.host.flags.has(`drop.${d.once}`)) this.pickups.push({ x: s.x, y: s.y, kind: 'item', item: d.item, once: d.once, n: 1, t: 0 });
+        continue;
+      }
       if (s.room && this.host.flags.has(`room.${s.room}.clear`)) continue;
       this.spawnEnemy(s.type, s.x, s.y, s.uid, s.room);
     }
@@ -314,11 +323,22 @@ export class Combat {
 
   // --------------------------------------------------------------- update
 
+  /** Drop any press still waiting to happen, so it cannot turn into a swing after a conversation. */
+  forgetPresses(): void {
+    this.fight.queued = false;
+    this.latePresses = 0;
+  }
+
   update(input: InputFrame): void {
     if (this.hitstop > 0) {
       this.hitstop--;
+      this.latePresses |= input.pressed;
       this.updateFx();
       return;
+    }
+    if (this.latePresses) {
+      input = { ...input, pressed: input.pressed | this.latePresses };
+      this.latePresses = 0;
     }
     this.tick++;
     if (this.shake > 0) this.shake = Math.max(0, this.shake - 0.35);
@@ -572,7 +592,7 @@ export class Combat {
     if (!f.hitDone && f.t >= r.startup) {
       f.hitDone = true;
       const d = f.shotDir;
-      this.projectiles.push({
+      const bolt: Projectile = {
         x: p.x + d.x * 8,
         y: p.y - 10 + d.y * 8,
         vx: d.x * r.speed,
@@ -587,8 +607,17 @@ export class Combat {
         art: 'bolt',
         kb: 1.2,
         t: 0,
-      });
+      };
+      this.projectiles.push(bolt);
       this.emit({ type: 'shoot', hero: hero.id });
+      // Something pressed right up against you is hit at once. With a wall behind it, the bolt would
+      // otherwise start past it and be gone before it touched anything.
+      for (const out of [3, 8]) {
+        if (bolt.life <= 0) break;
+        bolt.x = p.x + d.x * out;
+        bolt.y = p.y - 10 + d.y * out;
+        this.boltStrike(bolt);
+      }
     }
     if (isPressed(input, 'dodge') && f.dodgeCd === 0 && f.t >= r.startup) {
       this.startDodge(input);
@@ -911,8 +940,7 @@ export class Combat {
       if (d.once && h.flags.has(`drop.${d.once}`)) continue;
       if (d.max && this.party.count(d.item) >= d.max) continue;
       if (this.host.rng.chance(d.chance)) {
-        this.pickups.push({ x: e.x + this.host.rng.range(-6, 6), y: e.y - 4, kind: 'item', item: d.item, n: 1, t: 0 });
-        if (d.once) h.flags.add(`drop.${d.once}`);
+        this.pickups.push({ x: e.x + this.host.rng.range(-6, 6), y: e.y - 4, kind: 'item', item: d.item, once: d.once, n: 1, t: 0 });
       }
     }
     for (const lv of this.party.addXp(e.def.xp)) this.emit({ type: 'levelUp', level: lv });
@@ -1064,6 +1092,22 @@ export class Combat {
 
   // ------------------------------------------------------------ projectiles
 
+  /** Hit whatever one of the player's bolts is touching. */
+  private boltStrike(b: Projectile): void {
+    for (const e of this.enemies) {
+      if (e.dead || e.hidden || b.hits.has(e)) continue;
+      const hb = hurtbox(e, e.def.hurt.w, e.def.hurt.h);
+      if (!circleHitsRect(b.x, b.y, b.r, hb)) continue;
+      b.hits.add(e);
+      const d = norm(b.vx, b.vy);
+      this.damageEnemy(e, { rect: hb, damage: b.dmg, kb: b.kb, dir: d, element: b.element, hitstop: 2, from: { x: b.x - b.vx * 4, y: b.y - b.vy * 4 + 10 }, tag: 'bolt' }, true);
+      if (b.pierce-- <= 0) {
+        b.life = 0;
+        break;
+      }
+    }
+  }
+
   private updateProjectiles(): void {
     const p = this.host.player;
     for (const b of this.projectiles) {
@@ -1078,20 +1122,8 @@ export class Combat {
         this.addFx({ kind: 'spark', x: b.x, y: b.y, life: 8 });
         continue;
       }
-      if (b.owner === 'player') {
-        for (const e of this.enemies) {
-          if (e.dead || e.hidden || b.hits.has(e)) continue;
-          const hb = hurtbox(e, e.def.hurt.w, e.def.hurt.h);
-          if (!circleHitsRect(b.x, b.y, b.r, hb)) continue;
-          b.hits.add(e);
-          const d = norm(b.vx, b.vy);
-          this.damageEnemy(e, { rect: hb, damage: b.dmg, kb: b.kb, dir: d, element: b.element, hitstop: 2, from: { x: b.x - b.vx * 4, y: b.y - b.vy * 4 + 10 }, tag: 'bolt' }, true);
-          if (b.pierce-- <= 0) {
-            b.life = 0;
-            break;
-          }
-        }
-      } else if (circleHitsRect(b.x, b.y, b.r, playerHurtbox(p))) {
+      if (b.owner === 'player') this.boltStrike(b);
+      else if (circleHitsRect(b.x, b.y, b.r, playerHurtbox(p))) {
         if (this.hurtPlayer({ x: b.x - b.vx * 3, y: p.y }, b.dmg, b.kb)) b.life = 0;
         else if (this.fight.state === 'guard' || this.fight.invuln > 0) {
           // Parried or blocked seeds vanish; seeds passing through a dodge do not.
@@ -1143,11 +1175,12 @@ export class Combat {
           this.emit({ type: 'pickup', item: 'heart', n: k.n, x: k.x, y: k.y });
         } else if (k.item) {
           this.party.give(k.item, k.n);
+          if (k.once) this.host.flags.add(`drop.${k.once}`);
           this.emit({ type: 'pickup', item: k.item, n: k.n, x: k.x, y: k.y });
         }
       }
     }
-    this.pickups = this.pickups.filter((k) => k.t >= 0 && k.t < 60 * 40);
+    this.pickups = this.pickups.filter((k) => k.t >= 0 && (k.once || k.t < 60 * 40));
   }
 
   // -------------------------------------------------------------------- fx

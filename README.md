@@ -76,9 +76,10 @@ Keyboard bindings live in a table (`src/input/bindings.ts`). A remapping screen 
 
 ### How it is checked
 * **Automated tests** (run `npm test` for the current count): simulation, combat, party, saves, quest and story flow, key door and thorn gate, the ending, music notation, settings, gamepad mapping, a balance check that fights the Stag with a simple bot, a determinism check, and a button-masher soak test on every map. They run headless under Node.
+* **A robot that plays the chapter** (`tools/playthrough.ts`, part of `npm test`): from the opening office to the Developer's Room with nothing but button presses, side quests included, while the game is saved, closed and loaded again under it. It reports anywhere it gets stuck and anything that ends up inside a wall.
 * **A map checker** (`npm run check:maps`) walks every map the way a player could and reports anything buried in a wall or unreachable.
 * **CI** (`.github/workflows/ci.yml`) runs typecheck, tests, the map check and both builds on every push and pull request.
-* **Real browser runs** in headless Chromium: `tools/scripts/chapter1-tour.mjs` plays real combat through the real build and screenshots it; `offline-check.mjs` proves the game reloads with the network cut; `menu-tour.mjs` renders every music track offline and reports its loudness; `hints-check.mjs` checks that every hint names the right button and covers none of them. All finish with zero console errors.
+* **Real browser runs** in headless Chromium: `tools/scripts/chapter1-tour.mjs` plays real combat through the real build and screenshots it; `offline-check.mjs` proves the game reloads with the network cut; `menu-tour.mjs` renders every music track offline and reports its loudness; `hints-check.mjs` checks that every hint names the right button and covers none of them; `session-check.mjs` (`npm run test:session`) checks what happens around the playing: sound after the first tap, the page closing without warning, a new release going out, and no connection. All finish with zero console errors.
 
 ### What is not built
 See [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md). In short: the other regions and four of the six heroes, key remapping, and any human playtest or tuning by ear and by feel.
@@ -119,7 +120,7 @@ The picture people see when a link is shared is `public/preview.png`, made from 
 
 ## Play it offline
 
-The production build is a PWA: after one visit it caches itself and loads with no connection. Saves live in the browser (localStorage), separate from that cache.
+The production build is a PWA: after one visit it caches itself and loads with no connection. Each release is downloaded as one complete set in the background and used from the next visit on. Saves live in the browser (localStorage), separate from that cache.
 
 ```bash
 npm run build && npm run preview     # then "install" it from the browser menu
@@ -128,7 +129,7 @@ npm run build:single                 # one self-contained dist-single/index.html
 
 ## Save data
 
-The game autosaves when you arrive somewhere new and after each conversation, to browser storage (one slot is used in the interface, the format supports three). If a save is damaged the game restores the previous one and tells you. If the browser will not store anything (some private modes) you are told on the title screen. **Options, Copy save to clipboard** gives you the save as plain text, and **Load save from clipboard** reads one back (it asks twice, because it replaces the slot). Pasting needs a browser that allows clipboard reads (Chrome and Edge do; Firefox does not yet).
+The game autosaves when you arrive somewhere new, after each conversation, when a boss falls, and when you quit or the page is hidden or closed, to browser storage (one slot is used in the interface, the format supports three). If a save is damaged the game restores the previous one and tells you. If the browser will not store anything (some private modes) you are told on the title screen. **Options, Copy save to clipboard** gives you the save as plain text, and **Load save from clipboard** reads one back (it asks twice, because it replaces the slot). Pasting needs a browser that allows clipboard reads (Chrome and Edge do; Firefox does not yet).
 
 ## Single-file build
 

@@ -401,20 +401,18 @@ const forgottenStag: EnemyDef = {
       case 'blink_out':
         e.invuln = true;
         if (e.t >= 14) {
-          // Reappear just behind the player.
+          // Reappear just behind the player. With their back to the rocks there may be no room at all:
+          // then come back where it left from, never inside the rocks.
           const p = c.host.player;
           const v = DIR_VEC[p.facing];
-          let nx = p.x - v.x * 34;
-          let ny = p.y - v.y * 34;
+          const nx = p.x - v.x * 34;
+          const ny = p.y - v.y * 34;
           for (const [ox, oy] of [[0, 0], [30, 0], [-30, 0], [0, 30], [0, -30]] as const) {
-            if (!c.host.blocked(c.feet(nx + ox, ny + oy, e))) {
-              nx += ox;
-              ny += oy;
-              break;
-            }
+            if (c.host.blocked(c.feet(nx + ox, ny + oy, e))) continue;
+            e.x = nx + ox;
+            e.y = ny + oy;
+            break;
           }
-          e.x = nx;
-          e.y = ny;
           e.hidden = false;
           c.addFx({ kind: 'puff', x: e.x, y: e.y - 6, life: 14 });
           c.setState(e, 'blink_in');
@@ -446,7 +444,7 @@ const forgottenStag: EnemyDef = {
             let sy = e.y + Math.sin(a) * 30;
             if (c.host.blocked(c.feet(sx, sy, e))) {
               sx = e.x;
-              sy = e.y + 30;
+              sy = e.y;
             }
             const m = c.spawnEnemy('mossling', sx, sy, undefined, undefined);
             m.state = 'chase';

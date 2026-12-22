@@ -78,9 +78,10 @@ export class Game {
     this.saves = kv ? new SaveStore(kv) : new SaveStore(new MemoryKV(), 'cz.save', false);
     this.fixed = new FixedStep(() => this.step());
     attachKeyboard(window, this.input, () => this.bindings);
-    // Browsers keep sound off until the first real tap or key press.
+    // Browsers keep sound off until the first real tap or key press. A finger only counts once it
+    // lifts, so the "up" events matter: without them a phone can stay silent.
     const unlock = (): void => this.audio.unlock();
-    for (const ev of ['keydown', 'pointerdown', 'touchstart'] as const) window.addEventListener(ev, unlock, { passive: true });
+    for (const ev of ['keydown', 'pointerdown', 'pointerup', 'touchend', 'click'] as const) window.addEventListener(ev, unlock, { passive: true, capture: true });
     this.touch = attachTouch(overlayRoot, this.input, {
       steer: () => this.settings.touchSteer,
       toGame: (cx, cy) => this.screen.toGame(cx, cy),
@@ -101,13 +102,16 @@ export class Game {
       this.setDevice('keys');
     });
     document.addEventListener('visibilitychange', () => {
+      this.audio.setHidden(document.hidden);
       if (document.hidden) {
         this.input.releaseAll();
+        this.scenes.hide();
       } else {
         this.fixed.reset();
         this.lastTime = 0;
       }
     });
+    window.addEventListener('pagehide', () => this.scenes.hide());
   }
 
   /** The player just used this device. Touch gets aim assist. */
@@ -149,7 +153,7 @@ export class Game {
     this.running = false;
   }
 
-  /** Drive the simulation from recorded frames until they run out. Real input is ignored meanwhile. */
+  /** Drive the simulation from recorded frames until they run out, then call `done`. Real input is ignored meanwhile. */
   playFrames(frames: Recording['frames'], done: () => void = () => {}): void {
     this.input.releaseAll();
     this.feed = { frames, i: 0, done };
@@ -169,11 +173,11 @@ export class Game {
       return f;
     }
     const raw = feed.frames[feed.i++];
-    if (feed.i >= feed.frames.length) {
-      this.feed = null;
-      feed.done();
-    }
-    return raw ? unpackFrame(raw) : emptyFrame();
+    if (raw) return unpackFrame(raw);
+    // One step after the last frame, so `done` finds the world exactly as the recording left it.
+    this.feed = null;
+    feed.done();
+    return emptyFrame();
   }
 
   private step(): void {

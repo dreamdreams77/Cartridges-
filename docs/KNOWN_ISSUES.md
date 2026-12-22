@@ -16,13 +16,14 @@ Written from what was actually run, not what was planned.
 * **Nobody has played it through with a controller in hand.** The checks are automated: unit tests, a map checker, and scripted runs in headless Chromium. That finds crashes, soft-locks and unreachable things, not "is this fun".
 * **Balance is by the numbers, not by feel.** `npx tsx tools/scripts/balance-bot.ts` fights the Stag with a simple bot that mashes attack. At the current 800 health, a level 3 party of that bot wins in roughly 30 to 40 seconds, usually first try, taking most of its health; the same bot at level 2 sometimes loses. The first version (330 health) fell in about 15 seconds without trouble, so it was raised. A human may still find it too easy or too hard.
 * **Audio has never been heard by the author of the code.** Each track is rendered offline and checked for silence and clipping (all land well under full scale), and the notation is tested, but melodies, mix and volume balance need a human ear. Use Options, Music and Sound effects, to adjust, or Mute.
-* **Only Chromium has been used.** Safari and Firefox are untested. Safari in particular is strict about audio and storage.
+* **Only Chromium has been used.** Safari and Firefox are untested. Safari in particular is strict about audio and storage. The game asks for sound every time a finger lifts, which is when phones allow it, and that is checked in Chromium with its autoplay rules switched on, not on an iPhone. An iPhone's silent switch may also mute the game.
 * **Touch controls were checked only with an emulated touchscreen in desktop Chromium**, never on a physical phone or tablet. The touch suite injects real multi-finger touch events at phone sizes (189 checks pass), which tests the logic and layout. It cannot say how the controls feel, how thumbs reach, or how a real Android browser's gestures and palm rejection behave. See `docs/MOBILE_CONTROLS.md` for the checklist.
 * **The hints and button wording** were checked with an emulated touchscreen, a keyboard and a made-up gamepad in Chromium. Whether they are enough to teach a real first-time player is untested. The gamepad wording uses Xbox names (A, B, X, Y, LB, RB) whatever pad is connected.
 * **The link preview** has its tags and picture checked, but no messaging app has been seen showing it yet.
 * **Tap-to-walk is a straight line**, with no pathfinding. It gives up when a wall blocks it. Dragging always works.
 
 ## Small known roughness
+* Leaving the Stag's Hollow, or loading a save made there, starts the boss fight over.
 * The dark annex is intentionally hard to read without the Lantern Patch (a reward from Pip's quest). The key you need is in a spot lit by a candelabra, so it is possible without it.
 * Quest hand-ins are by conversation only; there is no quest marker on the map.
 * After the chapter ends you keep playing in the Stag's Hollow. Nothing new happens there, but the town and its people react to the Stag being gone.

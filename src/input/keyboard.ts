@@ -5,6 +5,12 @@ import type { KeyBindings } from './bindings';
 export function attachKeyboard(target: Window | HTMLElement, input: InputManager, bindings: () => KeyBindings): () => void {
   const onDown = (e: Event): void => {
     const ev = e as KeyboardEvent;
+    // Ctrl+R, Cmd+Option+I, Alt+Left: those belong to the browser, not the game. A Mac also never
+    // reports letting go of a key while Cmd is down, so forget what was held when it goes down.
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) {
+      if (ev.metaKey) input.releaseAll();
+      return;
+    }
     const action = bindings()[ev.code];
     if (!action) return;
     // Keep the page from scrolling or tabbing away while playing.

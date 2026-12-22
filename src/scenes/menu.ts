@@ -313,6 +313,7 @@ export class PauseMenu implements Scene {
             this.confirmQuit = true;
             return;
           }
+          game.scenes.find(WorldScene)?.save();
           game.scenes.replace(new TitleScene());
         },
       },

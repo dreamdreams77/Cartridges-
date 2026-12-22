@@ -1,27 +1,27 @@
 /* Cartridge Zero service worker: makes the game work offline after the first visit.
  *
- * On install it downloads everything listed in precache.json (written by the
- * build). After that, pages and assets come from the cache first and are
- * refreshed quietly in the background, so an update arrives on the next visit
- * and a flaky connection never breaks a game in progress.
+ * Each release is one complete set of files in a cache of its own. The build fills in the BUILD
+ * line, so this file changes with every release. That is what makes a browser notice an update: it
+ * then downloads the whole new set in the background, and only when all of it has arrived does the
+ * next visit switch over. A page and its script can never come from two different releases.
  *
  * Saves live in localStorage, not here, so clearing this cache never touches
  * anyone's progress.
  */
-const CACHE = 'cartridge-zero-v1';
+const BUILD = { version: 'dev', files: ['./index.html', './manifest.webmanifest'], usedByPage: [] };
+const CACHE = `cartridge-zero-${BUILD.version}`;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE);
-      let list = ['./', './index.html', './manifest.webmanifest'];
-      try {
-        const res = await fetch('./precache.json', { cache: 'no-cache' });
-        if (res.ok) list = list.concat(await res.json());
-      } catch (_) {
-        /* offline during install: the runtime cache below still fills as you play */
+      // All or nothing: if one file fails, the old release stays and the next visit tries again.
+      await cache.addAll(['./', ...BUILD.files].map((url) => new Request(url, { cache: 'no-cache' })));
+      // Mid-deploy a server can still hand out the previous page. Do not keep that mix.
+      for (const url of ['./', './index.html']) {
+        const page = await (await cache.match(url)).text();
+        if (!BUILD.usedByPage.every((file) => page.includes(file))) throw new Error('page and files are from different releases');
       }
-      await cache.addAll([...new Set(list)]);
       await self.skipWaiting();
     })(),
   );
@@ -44,24 +44,14 @@ self.addEventListener('fetch', (event) => {
     (async () => {
       const cache = await caches.open(CACHE);
       const hit = await cache.match(req, { ignoreSearch: true });
-      const refresh = fetch(req)
-        .then((res) => {
-          if (res && res.ok) cache.put(req, res.clone());
-          return res;
-        })
-        .catch(() => undefined);
-      if (hit) {
-        event.waitUntil(refresh);
-        return hit;
+      if (hit) return hit;
+      try {
+        return await fetch(req);
+      } catch (_) {
+        // Offline and not part of the game: page loads still get the game itself.
+        const shell = req.mode === 'navigate' && (await cache.match('./index.html'));
+        return shell || new Response('Offline', { status: 503, statusText: 'Offline' });
       }
-      const res = await refresh;
-      if (res) return res;
-      // Offline and never seen: fall back to the game itself for page loads.
-      if (req.mode === 'navigate') {
-        const shell = await cache.match('./index.html');
-        if (shell) return shell;
-      }
-      return new Response('Offline', { status: 503, statusText: 'Offline' });
     })(),
   );
 });

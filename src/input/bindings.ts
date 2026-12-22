@@ -20,6 +20,7 @@ export const DEFAULT_KEY_BINDINGS: KeyBindings = {
   KeyJ: 'attack',
   KeyK: 'dodge',
   ShiftLeft: 'dodge',
+  ShiftRight: 'dodge',
   KeyL: 'guard',
   KeyI: 'special',
   KeyE: 'chip',

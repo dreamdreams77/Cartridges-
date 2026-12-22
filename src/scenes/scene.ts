@@ -12,6 +12,8 @@ export interface Scene {
   render(game: Game, g: Gfx): void;
   /** A quick finger tap, in game pixels (0..320, 0..180). Scenes without this treat a tap as confirm. */
   onTap?(game: Game, x: number, y: number): void;
+  /** The page is being hidden or closed, and may never come back. Called for every scene in the stack. */
+  onHide?(game: Game): void;
 }
 
 export class SceneStack {
@@ -47,6 +49,10 @@ export class SceneStack {
   replace(s: Scene): void {
     while (this.stack.length) this.pop();
     this.push(s);
+  }
+
+  hide(): void {
+    for (const s of this.stack) s.onHide?.(this.game);
   }
 
   update(input: InputFrame): void {
