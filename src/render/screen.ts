@@ -10,7 +10,7 @@ export type ScaleMode = 'auto' | 'integer' | 'fill';
 export interface Layout {
   /** Device pixels per game pixel. */
   scale: number;
-  /** Backing store size in device pixels. */
+  /** Size on screen in device pixels. */
   backingW: number;
   backingH: number;
   /** Displayed size in CSS pixels. */
@@ -34,9 +34,11 @@ export function computeLayout(winW: number, winH: number, dpr: number, mode: Sca
 }
 
 /**
- * Owns the visible canvas and the 320x180 back buffer. The game draws only
- * to the back buffer; `present` scales it up with no smoothing so pixels stay
- * crisp at any window size.
+ * Owns the visible canvas and the back buffer, both 320x180. The game draws only
+ * to the back buffer. The browser scales the visible canvas up when it puts the
+ * page together (`image-rendering: pixelated` keeps the pixels crisp), which costs
+ * next to nothing. Drawing the enlarged picture ourselves meant moving a
+ * full-screen image every frame, and halved the frame rate on a slow processor.
  */
 export class Screen {
   readonly back: HTMLCanvasElement;
@@ -53,6 +55,8 @@ export class Screen {
     this.back.height = SCREEN_H;
     this.ctx = this.back.getContext('2d', { alpha: false }) as CanvasRenderingContext2D;
     this.ctx.imageSmoothingEnabled = false;
+    canvas.width = SCREEN_W;
+    canvas.height = SCREEN_H;
     this.out = canvas.getContext('2d', { alpha: false }) as CanvasRenderingContext2D;
     this.layout = computeLayout(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1, this.mode);
     this.resize();
@@ -72,21 +76,15 @@ export class Screen {
     const h = vv?.height ?? window.innerHeight;
     const dpr = window.devicePixelRatio || 1;
     this.layout = computeLayout(w, h, dpr, this.mode);
-    const { backingW, backingH, cssW, cssH } = this.layout;
-    if (this.canvas.width !== backingW || this.canvas.height !== backingH) {
-      this.canvas.width = backingW;
-      this.canvas.height = backingH;
-    }
+    const { cssW, cssH } = this.layout;
     this.canvas.style.width = `${cssW}px`;
     this.canvas.style.height = `${cssH}px`;
-    this.out.imageSmoothingEnabled = false;
     this.onResize?.(this.layout);
   }
 
   /** Copy the back buffer to the screen. */
   present(): void {
-    this.out.imageSmoothingEnabled = false;
-    this.out.drawImage(this.back, 0, 0, this.canvas.width, this.canvas.height);
+    this.out.drawImage(this.back, 0, 0);
   }
 
   /** Convert client (CSS) pixel coordinates to game pixels. */

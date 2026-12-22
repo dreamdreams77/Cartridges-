@@ -159,6 +159,11 @@ export class Game {
     this.feed = { frames, i: 0, done };
   }
 
+  /** How far the picture being drawn is from the previous simulation step (0) to the latest (1). */
+  get between(): number {
+    return this.fixed.between;
+  }
+
   get replaying(): boolean {
     return this.feed !== null;
   }

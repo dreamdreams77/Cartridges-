@@ -97,6 +97,11 @@ export class Font {
     return out;
   }
 
+  /** Build the letters in this colour now, rather than the first time something is written in it. */
+  prepare(color: string): void {
+    this.atlas(color);
+  }
+
   /** Lazily build a glyph strip tinted to one colour. Browser only. */
   private atlas(color: string): { canvas: CanvasImageSource; offsets: Map<string, number> } {
     let a = this.atlases.get(color);

@@ -3,6 +3,7 @@ import type { CreatureId } from '../art/enemies';
 import type { Dir } from '../core/types';
 import type { Assets } from './assets';
 import type { Drawable, Gfx } from './gfx';
+import type { Motion } from './motion';
 
 /**
  * Draws fights: creatures, their warnings, shots, effects and pickups. It only
@@ -86,7 +87,10 @@ const SHADOW_FOR: Record<string, string> = { mossling: 's', seedspitter: 's', br
 const FOOT_PAD: Record<string, number> = { mossling: 1, seedspitter: 1, bramble_guard: 2, forgotten_stag: 0 };
 
 export class CombatView {
-  constructor(private readonly assets: Assets) {}
+  constructor(
+    private readonly assets: Assets,
+    private readonly motion: Motion,
+  ) {}
 
   /** Warnings and ground effects: drawn before anything with height, so creatures stand on them. */
   drawGround(g: Gfx, c: Combat, tick: number): void {
@@ -100,7 +104,8 @@ export class CombatView {
       if (e.hidden) continue;
       const shadow = this.assets.shadow(SHADOW_FOR[e.def.id] ?? 's');
       const a = e.state === 'blink_out' ? Math.max(0, 1 - e.t / 14) : e.state === 'blink_in' ? Math.min(1, e.t / 8) : e.state === 'dying' ? 1 - Math.min(1, e.t / 130) : 1;
-      g.wblit(shadow, e.x - shadow.w / 2, e.y - shadow.h / 2 - 1, false, a);
+      const at = this.motion.at(e);
+      g.wblit(shadow, at.x - shadow.w / 2, at.y - shadow.h / 2 - 1, false, a);
     }
   }
 
@@ -112,12 +117,13 @@ export class CombatView {
     const d = this.assets.pose(id as CreatureId, pl.pose, pl.mirror, flash);
     const alpha = pl.alpha ?? 1;
     // The ground shadow (drawn earlier) stays put while a mossling hops, which sells the hop.
-    const x = e.x - d.w / 2 + (pl.dx ?? 0);
-    const y = e.y - d.h + (FOOT_PAD[id] ?? 0) + (pl.dy ?? 0);
+    const at = this.motion.at(e);
+    const x = at.x - d.w / 2 + (pl.dx ?? 0);
+    const y = at.y - d.h + (FOOT_PAD[id] ?? 0) + (pl.dy ?? 0);
     // Dying creatures dissolve in horizontal strips instead of fading, so it reads as "removed".
     if (e.state === 'dying') this.drawDissolve(g, d, x, y, e.t);
     else g.wblit(d, x, y, false, alpha);
-    this.drawStatus(g, e, tick, x, y, d);
+    this.drawStatus(g, e, tick, at.x, y, d);
   }
 
   private drawDissolve(g: Gfx, d: Drawable, x: number, y: number, t: number): void {
@@ -129,8 +135,7 @@ export class CombatView {
     }
   }
 
-  private drawStatus(g: Gfx, e: Enemy, tick: number, x: number, y: number, d: Drawable): void {
-    const cx = e.x;
+  private drawStatus(g: Gfx, e: Enemy, tick: number, cx: number, y: number, d: Drawable): void {
     const top = y - 4;
     // A warning mark when something is about to happen
     const warn = e.state.endsWith('windup') || e.state === 'aim';
@@ -177,7 +182,8 @@ export class CombatView {
   drawProjectiles(g: Gfx, list: Projectile[], tick: number): void {
     for (const p of list) {
       const d = this.assets.fxFrame(p.art === 'bolt' ? 'bolt' : 'seed', Math.floor((tick + p.t) / 3) % 2);
-      g.wblit(d, p.x - d.w / 2, p.y - d.h / 2);
+      const at = this.motion.at(p);
+      g.wblit(d, at.x - d.w / 2, at.y - d.h / 2);
     }
   }
 
@@ -195,7 +201,8 @@ export class CombatView {
     return left < 6 ? Math.max(0.1, left / 6) : 1;
   }
 
-  private drawFxOne(g: Gfx, f: Fx): void {
+  private drawFxOne(g: Gfx, fx: Fx): void {
+    const f = { ...fx, ...this.motion.at(fx) };
     const k = f.t / f.life;
     switch (f.kind) {
       case 'slash': {
