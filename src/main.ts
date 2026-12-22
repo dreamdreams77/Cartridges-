@@ -22,8 +22,13 @@ const cz = createDevApi({
   recorder: game.recorder,
   world: () => game.scenes.find(WorldScene)?.world ?? null,
   replay: (rec) => {
+    game.scenes.find(WorldScene)?.save();
     game.scenes.replace(new WorldScene({ save: { version: SAVE_VERSION, savedAt: 0, playTicks: 0, world: rec.start }, ephemeral: true }));
-    game.playFrames(rec.frames);
+    // Then back to the real game. The replayed world never saves, so nobody should be left playing in it.
+    game.playFrames(rec.frames, () => {
+      const slot = game.saves.read(0);
+      game.scenes.replace(slot.kind === 'ok' ? new WorldScene({ save: slot.data }) : new TitleScene());
+    });
   },
 });
 (window as unknown as { cz: typeof cz }).cz = cz;

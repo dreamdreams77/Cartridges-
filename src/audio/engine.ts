@@ -201,12 +201,21 @@ export class AudioEngine {
     return this.ctx !== null && this.ctx.state === 'running';
   }
 
+  /** Ask the browser to let sound through. It may say no until the next tap, which asks again. */
+  private wake(): void {
+    // Not only 'suspended': iPhones also have 'interrupted', after a call or with the screen locked.
+    if (this.ctx && this.ctx.state !== 'running' && this.ctx.state !== 'closed') this.ctx.resume().catch(() => {});
+  }
+
+  /** Go quiet while the page is hidden. Timers crawl there, so the music would stutter from inside a pocket. */
+  setHidden(hidden: boolean): void {
+    if (!hidden) this.wake();
+    else if (this.ctx?.state === 'running') this.ctx.suspend().catch(() => {});
+  }
+
   /** Call from a real tap or key press: browsers keep sound off until then. */
   unlock(): void {
-    if (this.ctx) {
-      if (this.ctx.state === 'suspended') void this.ctx.resume();
-      return;
-    }
+    if (this.ctx) return this.wake();
     const AC = (window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext }).AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
     try {
@@ -224,7 +233,7 @@ export class AudioEngine {
     this.sfxBus.connect(this.master);
     this.master.connect(comp).connect(this.ctx.destination);
     this.applyVolumes();
-    void this.ctx.resume();
+    this.wake();
     // Start whatever was asked for before sound was allowed.
     if (this.wanted.id) this.music(this.wanted.id, this.wanted.tempo);
   }

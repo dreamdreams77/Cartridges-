@@ -10,6 +10,7 @@ import { Combat, type CombatHost, type Enemy } from '../combat/combat';
 
 /** With touch assist on, an enemy this close makes A attack instead of talk. */
 export const ASSIST_TALK_RADIUS = 72;
+import { ENEMIES } from '../combat/enemies';
 import { Party } from '../combat/party';
 import { QUESTS, QUEST_ORDER, questState, type QuestState } from '../content/quests';
 import { ITEMS } from '../content/items';
@@ -134,6 +135,8 @@ export class World implements CombatHost {
   defeated = false;
 
   private pending: { map: string; spawn: string } | null = null;
+  /** The one-time scene playing now. It counts as seen when it ends, so a save made halfway through plays it again. */
+  private onceFlag: string | null = null;
   private fadeT = 0;
   private rewind = false;
   private dynProps: PlacedProp[] = [];
@@ -230,6 +233,7 @@ export class World implements CombatHost {
     this.player = { x: spawn.x, y: spawn.y, facing: spawn.facing, moving: false, walkT: WALK_FRAME_TICKS - 1 };
     this.dialogue = null;
     this.talkingTo = null;
+    this.onceFlag = null;
     this.prompt = null;
     if (def.safe) this.party.healAll();
     if (def.safe || spawn.checkpoint) this.checkpoint = { map: mapId, spawn: spawnId };
@@ -277,16 +281,22 @@ export class World implements CombatHost {
     return this.solidAt(feet);
   }
 
+  /** People are solid, except one you are already standing in: that must never hold you both in place. */
   private blockedForPlayer = (r: Rect): boolean => {
     if (this.solidAt(r)) return true;
-    for (const n of this.npcs) if (rectsOverlap(r, feetRect(n.x, n.y))) return true;
+    const me = feetRect(this.player.x, this.player.y);
+    for (const n of this.npcs) {
+      const feet = feetRect(n.x, n.y);
+      if (rectsOverlap(r, feet) && !rectsOverlap(me, feet)) return true;
+    }
     return false;
   };
 
   private blockedForNpc(self: Npc): (r: Rect) => boolean {
     return (r) => {
       if (this.solidAt(r)) return true;
-      if (rectsOverlap(r, feetRect(this.player.x, this.player.y))) return true;
+      const you = feetRect(this.player.x, this.player.y);
+      if (rectsOverlap(r, you) && !rectsOverlap(feetRect(self.x, self.y), you)) return true;
       for (const n of this.npcs) if (n !== self && rectsOverlap(r, feetRect(n.x, n.y))) return true;
       return false;
     };
@@ -333,9 +343,11 @@ export class World implements CombatHost {
         if (this.fadeT >= FADE_TICKS && this.pending) {
           const p = this.pending;
           this.pending = null;
-          this.load(p.map, p.spawn);
+          // Before load, because load announces the arrival and whoever saves on that must not see
+          // a map change still in flight.
           this.state = 'fadeIn';
           this.fadeT = 0;
+          this.load(p.map, p.spawn);
         }
         break;
       case 'fadeIn':
@@ -560,7 +572,8 @@ export class World implements CombatHost {
     this.talkingTo = npc;
     this.state = 'dialogue';
     this.prompt = null;
-    this.combat.fight.queued = false;
+    this.onceFlag = null;
+    this.combat.forgetPresses();
     this.events.emit('dialogueStart', { id: def.id });
   }
 
@@ -578,6 +591,8 @@ export class World implements CombatHost {
     this.dialogue = null;
     this.talkingTo = null;
     this.state = 'play';
+    if (this.onceFlag) this.flags.add(this.onceFlag);
+    this.onceFlag = null;
     // Apply the consequences before announcing the end, so anything that saves
     // on dialogueEnd sees the new flags and any map change already under way.
     const end = def.onEnd;
@@ -706,8 +721,8 @@ export class World implements CombatHost {
       if (this.flags.has(t.once)) continue;
       if (t.needs && !this.flags.has(t.needs)) continue;
       if (rectsOverlap(feet, t.rect)) {
-        this.flags.add(t.once);
         this.startDialogue(t.dialogue, null);
+        this.onceFlag = t.once;
         return;
       }
     }
@@ -734,13 +749,15 @@ export class World implements CombatHost {
     }
   }
 
-  /** Everything about the world worth keeping in a save. */
+  /** Everything about the world worth keeping in a save. On the way out of a map, you are saved as already arrived. */
   snapshot(): WorldSave {
+    const to = this.pending;
+    const at = (to && this.content.maps[to.map]?.spawns.find((s) => s.id === to.spawn)) || this.player;
     return {
-      map: this.mapDef.id,
-      x: Math.round(this.player.x * 100) / 100,
-      y: Math.round(this.player.y * 100) / 100,
-      facing: this.player.facing,
+      map: to?.map ?? this.mapDef.id,
+      x: Math.round(at.x * 100) / 100,
+      y: Math.round(at.y * 100) / 100,
+      facing: at.facing,
       flags: [...this.flags].filter((f) => !f.endsWith('.ready') && !f.startsWith('has.')).sort(),
       rng: this.rng.getState(),
       counters: { ...this.counters },
@@ -763,6 +780,8 @@ export class World implements CombatHost {
     for (const k of Object.keys(this.counters)) delete this.counters[k];
     Object.assign(this.counters, s.counters ?? {});
     this.setParty(Party.fromSave(s.party));
+    // Older saves marked a one-time drop as taken when it fell. If it never reached the pack, offer it again.
+    for (const e of Object.values(ENEMIES)) for (const d of e.drops ?? []) if (d.once && !this.party.has(d.item)) this.flags.delete(`drop.${d.once}`);
     if (s.checkpoint && this.content.maps[s.checkpoint.map]?.spawns.some((sp) => sp.id === s.checkpoint?.spawn)) this.checkpoint = { ...s.checkpoint };
     this.load(map, spawn.id);
     if (def && this.walkableAt(s.x, s.y)) {
@@ -770,10 +789,26 @@ export class World implements CombatHost {
       this.player.y = s.y;
       this.player.facing = s.facing;
       this.camera.snap(this.player.x, this.player.y - 8, this.tiles.pxW, this.tiles.pxH);
+      this.makeRoom();
     }
     this.rng.setState(s.rng);
     this.playTicks = playTicks;
     this.banner = 0;
+  }
+
+  /** Loading puts people back where they started, which may be where you saved. They step aside. */
+  private makeRoom(): void {
+    const you = feetRect(this.player.x, this.player.y);
+    for (const n of this.npcs) {
+      if (!rectsOverlap(feetRect(n.x, n.y), you)) continue;
+      const free = ([[16, 0], [-16, 0], [0, 12], [0, -12]] as const).find(([dx, dy]) => {
+        const at = feetRect(this.player.x + dx, this.player.y + dy);
+        return !this.solidAt(at) && !this.npcs.some((o) => o !== n && rectsOverlap(at, feetRect(o.x, o.y)));
+      });
+      if (!free) continue;
+      n.x = this.player.x + free[0];
+      n.y = this.player.y + free[1];
+    }
   }
 
   /** Props and entities in draw order (back to front). Presentation helper, pure. */
