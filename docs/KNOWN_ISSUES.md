@@ -4,7 +4,7 @@ Written from what was actually run, not what was planned.
 
 ## Not built
 * **Only Chapter 1.** The Clockwork Quarter and the other regions are not built; the ending card points at them as the next chapter.
-* **Two of six heroes.** Rook and Morrow are playable. Vex, Patch, Sol and Bit are not built.
+* **Two of six heroes.** Malachi and Morrow are playable. Vex, Patch, Sol and Bit are not built.
 * **No key remapping screen** (bindings are a table in `src/input/bindings.ts`). Only one save slot is shown in the interface.
 * **Save import needs clipboard read access**, which Firefox does not offer yet. There is no file picker.
 * **The VFX codex and image-to-pixel forks are not integrated.** The CRT display option is a shader written for this game; the forks were studied only (see `THIRD_PARTY_NOTICES.md`).

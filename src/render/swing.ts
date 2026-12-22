@@ -40,7 +40,7 @@ function turn([o, x, y]: Key, facing: Dir): { octant: Octant; x: number; y: numb
 }
 
 /**
- * Rook's blade at tick `t` of a swing. It follows the timing of the real hit:
+ * Malachi's blade at tick `t` of a swing. It follows the timing of the real hit:
  * up during the wind-up, through while the hit is live, then settling.
  */
 export function swingHold(step: number, t: number, ms: MeleeStep, facing: Dir): Hold {

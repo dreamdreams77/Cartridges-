@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { HEROES } from '../src/combat/heroes';
 import { Party, MAX_LEVEL } from '../src/combat/party';
+import { WORLD_CONTENT } from '../src/content';
+import { ITEMS } from '../src/content/items';
+import { QUESTS } from '../src/content/quests';
+import { Rng } from '../src/core/rng';
+import { Font } from '../src/render/font';
+import { World } from '../src/world/world';
 
 /** The party once Morrow has joined. */
 function fullParty(): Party {
@@ -10,7 +17,7 @@ function fullParty(): Party {
 }
 
 describe('Party', () => {
-  it('starts with Rook alone, at full health with starter gear', () => {
+  it('starts with Malachi alone, at full health with starter gear', () => {
     const p = new Party();
     expect(p.hp('rook')).toBe(p.stats('rook').maxHp);
     expect(p.gear.rook.weapon).toBe('rusty_blade');
@@ -129,5 +136,22 @@ describe('Party', () => {
     expect(q.gear.rook.weapon).toBe('rusty_blade');
     expect(q.chips.world).toBeNull();
     expect(Party.fromSave(undefined).level).toBe(1);
+  });
+});
+
+describe('the first hero is called Malachi', () => {
+  it('everywhere a player can read it', () => {
+    const w = new World(WORLD_CONTENT, new Rng(1));
+    w.start('continue_town', 'arrival');
+    w.give({ item: 'leafcutter' });
+    expect(HEROES.rook.name).toBe('Malachi');
+    expect(w.toasts.map((t) => t.text)).toContain('Malachi equips Leafcutter');
+    expect(JSON.stringify(WORLD_CONTENT.dialogues)).toContain('Malachi hits things up close');
+    expect(JSON.stringify([WORLD_CONTENT, QUESTS, ITEMS])).not.toMatch(/\bRook\b/);
+  });
+
+  it('and the name fits beside the level in the corner of the screen', () => {
+    const font = new Font();
+    for (const h of Object.values(HEROES)) expect(font.width(h.name) + 6 + font.width(`LV ${MAX_LEVEL}`), h.name).toBeLessThanOrEqual(79);
   });
 });

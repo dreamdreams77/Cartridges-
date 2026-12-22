@@ -128,7 +128,7 @@ describe('the camera in whole pixels', () => {
 
   it('does not shake the hero back and forth, which rounding everything separately does', () => {
     let plain = 0;
-    // Rook, Morrow, each of them diagonally, and Morrow walking while shooting.
+    // Malachi, Morrow, each of them diagonally, and Morrow walking while shooting.
     for (const speed of [1.25, 1.35, 1.25 * Math.SQRT1_2, 1.35 * Math.SQRT1_2, 0.675]) {
       plain += twitches(walk(speed, (_h, cam) => Math.round(cam)).hero);
       const axis = new PixelAxis();

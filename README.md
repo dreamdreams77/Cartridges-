@@ -66,7 +66,7 @@ Keyboard bindings live in a table (`src/input/bindings.ts`). A remapping screen 
 
 ### What you can do
 * Start at the studio, step into the cartridge, wake in **Continue Town**, and head into the forest.
-* Fight in real time. **Rook** swings a three-hit combo (the third hit is ember and sets enemies burning). **Morrow** joins at the forest edge and fires spark bolts. Swap with Q and R.
+* Fight in real time. **Malachi** swings a three-hit combo (the third hit is ember and sets enemies burning). **Morrow** joins at the forest edge and fires spark bolts. Swap with Q and R.
 * Dodge (brief invulnerability), guard (raise it just before a hit to parry), build the team meter and fire a team special. Spark on something burning is an **Overload**, ember on something shocked is a **Short Circuit**.
 * Use three **Game Changer chips**: Overclock (E), Second Save, Lantern Patch (lights dark rooms).
 * Explore the Green Memory, the **Rootbound Library** (a hall behind a thorn gate, the stacks, a dark annex holding the key) and beat **The Forgotten Stag**, a three-phase boss.

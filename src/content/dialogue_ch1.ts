@@ -19,9 +19,9 @@ const list: DialogueDef[] = [
       { speaker: 'Morrow', text: 'So you are looking for the ending, and I am looking for the reason I was never finished. Same direction, I would say.' },
       { speaker: 'Morrow', text: 'Mind if I come along? I fight better than I introduce myself.' },
       {
-        text: 'Morrow joins you. Press Q or R to swap between you. Rook hits things up close. Morrow shoots them from far away.',
-        touch: 'Morrow joins you. Press < or > to swap between you. Rook hits things up close. Morrow shoots them from far away.',
-        pad: 'Morrow joins you. Press LB or RB to swap between you. Rook hits things up close. Morrow shoots them from far away.',
+        text: 'Morrow joins you. Press Q or R to swap between you. Malachi hits things up close. Morrow shoots them from far away.',
+        touch: 'Morrow joins you. Press < or > to swap between you. Malachi hits things up close. Morrow shoots them from far away.',
+        pad: 'Morrow joins you. Press LB or RB to swap between you. Malachi hits things up close. Morrow shoots them from far away.',
       },
     ],
     onEnd: { setFlag: ['morrow.joined'], unlock: ['morrow'] },
@@ -230,9 +230,9 @@ const list: DialogueDef[] = [
         pad: 'Hold X to guard. Raise it just before a hit lands and you parry: no damage, the attacker is stunned, and the Team Meter fills.',
       },
       {
-        text: 'When the meter is full, press I for a team special. Rook burns everything nearby. Morrow calls down stars.',
-        touch: 'When the meter is full, press S for a team special. Rook burns everything nearby. Morrow calls down stars.',
-        pad: 'When the meter is full, pull a trigger for a team special. Rook burns everything nearby. Morrow calls down stars.',
+        text: 'When the meter is full, press I for a team special. Malachi burns everything nearby. Morrow calls down stars.',
+        touch: 'When the meter is full, press S for a team special. Malachi burns everything nearby. Morrow calls down stars.',
+        pad: 'When the meter is full, pull a trigger for a team special. Malachi burns everything nearby. Morrow calls down stars.',
       },
     ],
   },
@@ -241,9 +241,9 @@ const list: DialogueDef[] = [
     lines: [
       { text: 'THE LOST MANUAL, PAGE 3: SWAPPING AND ELEMENTS.' },
       {
-        text: 'Press Q or R to swap heroes. Rook\'s third strike is ember and sets enemies burning. Morrow\'s bolts are spark and shock them.',
-        touch: 'Press < or > to swap heroes. Rook\'s third strike is ember and sets enemies burning. Morrow\'s bolts are spark and shock them.',
-        pad: 'Press LB or RB to swap heroes. Rook\'s third strike is ember and sets enemies burning. Morrow\'s bolts are spark and shock them.',
+        text: 'Press Q or R to swap heroes. Malachi\'s third strike is ember and sets enemies burning. Morrow\'s bolts are spark and shock them.',
+        touch: 'Press < or > to swap heroes. Malachi\'s third strike is ember and sets enemies burning. Morrow\'s bolts are spark and shock them.',
+        pad: 'Press LB or RB to swap heroes. Malachi\'s third strike is ember and sets enemies burning. Morrow\'s bolts are spark and shock them.',
       },
       { text: 'A spark on something burning is an Overload. An ember on something shocked is a Short Circuit. Both hit harder.' },
     ],

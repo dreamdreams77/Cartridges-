@@ -227,7 +227,7 @@ describe('meleeBox', () => {
     expect(meleeBox(p, 'down', step).h).toBe(22);
   });
 
-  it('Rook first swing reaches an enemy whose body is 20px away and misses one 40px away', () => {
+  it('Malachi first swing reaches an enemy whose body is 20px away and misses one 40px away', () => {
     const rook = HEROES.rook.melee?.[0];
     if (!rook) throw new Error('no melee');
     const near = meleeBox({ x: 100, y: 100 }, 'right', rook);

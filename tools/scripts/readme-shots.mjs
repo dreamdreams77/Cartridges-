@@ -61,17 +61,18 @@ export default async function (page, vp, { shot }) {
   await page.evaluate(() => {
     window.__game.scenes.top.world.combat.god = true;
   });
-  // Stand a little below wherever the Stag is, so both are in frame.
+  // Once it has faded in, step up beside it and swing.
+  await page.waitForFunction(() => window.__game.scenes.top.world.combat.enemies.find((e) => e.uid === 'stag')?.state !== 'intro');
   await page.evaluate(() => {
     const w = window.__game.scenes.top.world;
     const stag = w.combat.enemies.find((e) => e.uid === 'stag');
-    if (stag) {
-      w.player.x = stag.x;
-      w.player.y = stag.y + 74;
-      w.camera.snap(w.player.x, w.player.y - 40, w.tiles.pxW, w.tiles.pxH);
-    }
+    w.player.x = stag.x - 34;
+    w.player.y = stag.y + 6;
+    w.player.facing = 'right';
+    w.camera.snap(w.player.x, w.player.y - 8, w.tiles.pxW, w.tiles.pxH);
+    window.__game.input.pulse('attack');
   });
-  await page.waitForTimeout(250);
+  await page.waitForTimeout(140);
   await shot('stag');
   await warp(page, 'library_annex', 'entry');
   await page.waitForTimeout(400);

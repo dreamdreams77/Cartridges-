@@ -50,9 +50,10 @@ export interface HeroDef {
 }
 
 export const HEROES: Record<HeroDef['id'], HeroDef> = {
+  // Saves know this hero as "rook", so that id stays whatever the name on screen is.
   rook: {
     id: 'rook',
-    name: 'Rook',
+    name: 'Malachi',
     look: 'rook',
     element: 'ember',
     hp: 60,

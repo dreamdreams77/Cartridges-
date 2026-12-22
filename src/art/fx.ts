@@ -51,7 +51,7 @@ function sweep(o: SweepOpts): string[] {
 }
 
 export const SLASH_RIGHT: Readonly<Record<number, PixelImage>> = {
-  // Rook, first swing: a clean white arc
+  // Malachi, first swing: a clean white arc
   0: img('slash0', sweep({ w: 14, h: 26, cx: -6, cy: 13, R: 19.5, theta: 42, T: 6, bands: ['W', 'w', 'a'] })),
   // second swing: the same arc, swung back the other way
   1: img('slash1', sweep({ w: 14, h: 28, cx: -7, cy: 14, R: 20.5, theta: 43, T: 6.5, bands: ['W', 'w', 'a'] })),

@@ -18,6 +18,6 @@ const maxHp = (() => {
   while (w.party.level < level) w.party.addXp(5);
   return w.party.stats('rook').maxHp;
 })();
-console.log(`Stag, party level ${level} (Rook ${maxHp} hp), bot ${dodges ? 'dodges windups' : 'never dodges'}, ${runs} runs`);
+console.log(`Stag, party level ${level} (Malachi ${maxHp} hp), bot ${dodges ? 'dodges windups' : 'never dodges'}, ${runs} runs`);
 console.log(`  beat it first try: ${first.length}/${runs}   ever beat it: ${results.filter((r) => r.won).length}/${runs}`);
 console.log(`  average fight ${(avg(results.map((r) => r.ticks)) / 60).toFixed(1)}s   average damage taken ${avg(results.map((r) => r.damage))}   knockouts ${results.reduce((a, r) => a + r.deaths, 0)} in total`);
