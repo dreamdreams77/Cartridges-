@@ -276,10 +276,71 @@ async function run(r) {
   console.log(out.join('\n'));
 }
 
+/** The "turn your phone sideways" message, on phones held upright and then turned. */
+async function turn({ name, w, h, compact }) {
+  const out = [];
+  const T = (what, ok, detail = '') => {
+    ok ? pass++ : fail++;
+    out.push(`${ok ? 'PASS' : 'FAIL'}  [turn ${name}] ${what}${!ok && detail ? `  -> ${detail}` : ''}`);
+  };
+  const L = await lab({ width: w, height: h, dpr: 2 });
+  const { page, fingers: F } = L;
+  const look = () =>
+    page.evaluate(() => {
+      const el = document.querySelector('.turn');
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      const c = window.__game.screen.canvas.getBoundingClientRect();
+      const hits = [...document.querySelectorAll('.tc-btn')].filter((b) => {
+        const q = b.getBoundingClientRect();
+        return q.width > 0 && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top;
+      });
+      return { shown: cs.display !== 'none', opacity: Number(cs.opacity), icon: getComputedStyle(el.querySelector('.turn-icon')).display !== 'none', x: r.left, y: r.top, r: r.right, b: r.bottom, picture: c.top, hits: hits.map((b) => b.textContent) };
+    });
+  const clear = (o) => o.shown && o.x >= 0 && o.y >= 0 && o.r <= w && o.b <= o.picture && o.hits.length === 0;
+  await L.wait(1000);
+  let o = await look();
+  T('shows on the title screen, clear of the picture and the buttons', clear(o) && o.opacity === 1, JSON.stringify(o));
+  T(compact ? 'leaves out the little phone to fit' : 'has the little phone', o.icon === !compact);
+  if (SHOTS) await page.screenshot({ path: join(root, 'shots', `turn-${name}-title.png`) });
+  await L.newGame({ map: 'forest_edge', spawn: 'from_town', morrow: true });
+  await L.wait(700);
+  o = await look();
+  T('clear of all eight buttons while playing', clear(o), JSON.stringify(o));
+  if (SHOTS) await page.screenshot({ path: join(root, 'shots', `turn-${name}-play.png`) });
+  // A finger that starts on the words steers, as it does anywhere else.
+  const from = (await L.state()).world;
+  const mid = { x: w / 2, y: (o.y + o.b) / 2 };
+  await F.drag(1, mid, { x: mid.x + 45, y: mid.y }, 6, 16);
+  await L.wait(350);
+  await F.up(1);
+  const to = (await L.state()).world;
+  T('never catches a finger', to.x > from.x + 5, `${from.x} -> ${to.x}`);
+  await page.setViewportSize({ width: h, height: w });
+  await L.wait(400);
+  T('goes away when the phone is turned', !(await look()).shown);
+  await page.setViewportSize({ width: w, height: h });
+  await L.wait(1100);
+  o = await look();
+  T('comes back when it is turned back', clear(o) && o.opacity === 1, JSON.stringify(o));
+  await page.evaluate(() => document.getAnimations().forEach((a) => (a.currentTime = 31000)));
+  await L.wait(100);
+  T('bows out after half a minute', (await look()).opacity === 0);
+  T('no page or console errors', L.problems.length === 0, L.problems.join('; '));
+  await L.close();
+  console.log(out.join('\n'));
+}
+const TURNS = [
+  { name: 'pixel7', w: P.pixel7.w, h: P.pixel7.h },
+  { name: 'iphone14-safari', w: 390, h: 664 },
+  { name: 'iphone-se-safari', w: 375, h: 553, compact: true },
+  { name: 'small', w: 320, h: 569, compact: true },
+];
+
 // Four at a time: every setup has its own browser and server, so they cannot affect each other.
-const queue = [...RUNS];
+const queue = [...RUNS.map((r) => () => run(r)), ...TURNS.map((r) => () => turn(r))];
 await Promise.all(Array.from({ length: 4 }, async () => {
-  for (let r = queue.shift(); r; r = queue.shift()) await run(r);
+  for (let job = queue.shift(); job; job = queue.shift()) await job();
 }));
 console.log(`\n${pass} passed, ${fail} failed. Emulated devices in Chromium, not physical ones.`);
 process.exit(fail ? 1 : 0);

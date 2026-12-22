@@ -52,7 +52,7 @@ npm run build && node tools/shot.mjs
 | Menu | Esc or Tab | = |
 | Debug overlay | ` (backtick) | n/a |
 
-**Touch.** Drag anywhere to steer; tap a person, sign, chest, enemy or the ground to go there (and talk or attack); tap anywhere to advance a conversation; tap menu tabs and rows. Buttons sit in a thumb arc at the bottom right and are hidden during conversations. Aim assist (on by default, touch only) turns attacks toward a close enemy. Both the steering style and the assist can be changed in Options. Details, tests and honest limits (no physical phone has been used yet): [`docs/MOBILE_CONTROLS.md`](docs/MOBILE_CONTROLS.md).
+**Touch.** Drag anywhere to steer; tap a person, sign, chest, enemy or the ground to go there (and talk or attack); tap anywhere to advance a conversation; tap menu tabs and rows. Buttons sit in a thumb arc at the bottom right and are hidden during conversations. Aim assist (on by default, touch only) turns attacks toward a close enemy. Both the steering style and the assist can be changed in Options. The game plays upright too, but the picture is about three times bigger sideways, so a phone held upright gets a short suggestion to turn it, in the empty space above the picture. Details, tests and honest limits (no physical phone has been used yet): [`docs/MOBILE_CONTROLS.md`](docs/MOBILE_CONTROLS.md).
 
 **Gamepad** (standard layout: Xbox, PlayStation, Switch pads): left stick or d-pad to move, A confirms and attacks, B cancels and dodges, X guards, Y uses the chip, bumpers swap heroes, either trigger is the special, Start opens the menu. The mapping is a pure function (`src/input/gamepad.ts`) with unit tests. It has not been tried on a physical pad; see the known issues.
 
@@ -112,6 +112,10 @@ More: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). There is also a build log 
 The dedication, optional "For" and "From" lines and the credits are all in **`src/content/gift.ts`**. Edit the text and rebuild. The dedication shows after the chapter and on the TV in the Developer's Room; any part left empty is not shown.
 
 The picture people see when a link is shared is `public/preview.png`, made from the game's own art by `npx tsx tools/scripts/make-preview.ts`. Its address is written out in full in `index.html` (the `og:` lines), so change it there if you host the game somewhere else.
+
+## Put it online
+
+`.github/workflows/pages.yml` builds and deploys the game to GitHub Pages whenever `main` changes. In the repository's Settings, Pages, **Source must be "GitHub Actions"**. With "Deploy from a branch" GitHub also puts up the raw source, and if that finishes last the page cannot start the game.
 
 ## Play it offline
 

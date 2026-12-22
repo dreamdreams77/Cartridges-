@@ -193,3 +193,34 @@ noscript {
   border-radius: 12px;
   font-size: calc(var(--u) * 0.4);
 }
+
+/* "Turn your phone sideways", above the picture on a phone held upright. It bows out after a while. */
+.turn {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  animation: turn 30s linear forwards;
+}
+.turn canvas {
+  flex: none;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+.turn[hidden],
+.turn.compact .turn-icon {
+  display: none;
+}
+@keyframes turn {
+  0% {
+    opacity: 0;
+  }
+  2%,
+  96% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

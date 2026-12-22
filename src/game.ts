@@ -15,6 +15,7 @@ import { AudioEngine } from './audio/engine';
 import { loadSettings, saveSettings, type Settings } from './core/settings';
 import { emptyFrame, type InputFrame } from './input/actions';
 import type { Device } from './ui/device';
+import { makeTurnMessage } from './ui/turn';
 import { Recorder, unpackFrame, type Recording } from './dev/replay';
 
 /**
@@ -90,6 +91,7 @@ export class Game {
         return { x: r.x, y: r.y, w: r.width, h: r.height };
       },
       onUse: () => this.setDevice('touch'),
+      above: makeTurnMessage(this.font),
     });
     if (this.touch.visible) this.device = 'touch';
     this.pad = new GamepadPoller(this.input, undefined, () => this.setDevice('pad'));

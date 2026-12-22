@@ -38,6 +38,8 @@ export interface TouchOptions {
   canvasRect: () => { x: number; y: number; w: number; h: number };
   /** A finger touched the screen (used to switch aim assist on for touch play). */
   onUse?: () => void;
+  /** Something to show in the empty space above the picture while a phone is held upright. Sizes in CSS pixels; `compactH` is for tight screens. */
+  above?: { el: HTMLElement; w: number; h: number; compactH: number };
 }
 
 interface ButtonSpec {
@@ -142,6 +144,26 @@ export function placeButtons(w: number, h: number, safe: Insets, canvas: { x: nu
   return out;
 }
 
+/** Above this short side, in CSS pixels, it is a tablet, where an upright picture is already a good size. */
+const PHONE_MAX = 600;
+
+/**
+ * Where something of this size goes above the picture on a phone held upright: centred, just above the
+ * picture, or above the top row of buttons if that is up there too. Null when it should not show at
+ * all: on its side, on a tablet, or when there is no room.
+ */
+export function spotAbove(w: number, h: number, safe: Insets, canvas: { y: number }, placed: readonly Placed[], size: { w: number; h: number; compactH: number }): { x: number; y: number; h: number; compact: boolean } | null {
+  if (w >= h || w >= PHONE_MAX) return null;
+  const floor = Math.min(canvas.y, ...placed.filter((p) => p.y < canvas.y).map((p) => p.y));
+  const x = Math.round((w - size.w) / 2);
+  if (x < safe.left + 4) return null;
+  for (const tall of [size.h, size.compactH]) {
+    const y = Math.round(floor - 20 - tall);
+    if (y >= safe.top + 8) return { x, y, h: tall, compact: tall !== size.h };
+  }
+  return null;
+}
+
 export function attachTouch(root: HTMLElement, input: InputManager, opts: TouchOptions): TouchHandle {
   const wrap = document.createElement('div');
   wrap.className = 'tc';
@@ -176,6 +198,10 @@ export function attachTouch(root: HTMLElement, input: InputManager, opts: TouchO
   safeProbe.className = 'tc-safe';
 
   wrap.append(pad, zone, base, markRing, markDot, safeProbe);
+  if (opts.above) {
+    opts.above.el.hidden = true;
+    wrap.prepend(opts.above.el); // behind the touch layer, so it can never catch a finger
+  }
 
   const model = new TouchModel(
     { steer: opts.steer, toGame: opts.toGame, onTap: opts.onTap },
@@ -324,7 +350,9 @@ export function attachTouch(root: HTMLElement, input: InputManager, opts: TouchO
     const w = window.innerWidth;
     const h = window.innerHeight;
     wrap.style.setProperty('--u', `${unitFor(w, h)}px`);
-    const placed = placeButtons(w, h, readSafe(), opts.canvasRect());
+    const safe = readSafe();
+    const canvas = opts.canvasRect();
+    const placed = placeButtons(w, h, safe, canvas);
     for (const p of placed) {
       const b = buttons.find((x) => x.spec.cls === p.cls);
       if (!b) continue;
@@ -333,6 +361,15 @@ export function attachTouch(root: HTMLElement, input: InputManager, opts: TouchO
       s.top = `${p.y}px`;
       s.width = `${p.w}px`;
       s.height = `${p.h}px`;
+    }
+    if (opts.above) {
+      const { el } = opts.above;
+      const at = spotAbove(w, h, safe, canvas, placed, opts.above);
+      el.hidden = !at;
+      if (at) {
+        el.classList.toggle('compact', at.compact);
+        Object.assign(el.style, { left: `${at.x}px`, top: `${at.y}px`, width: `${opts.above.w}px`, height: `${at.h}px` });
+      }
     }
   };
 
