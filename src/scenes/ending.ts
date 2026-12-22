@@ -9,7 +9,7 @@ import type { Game } from '../game';
 import { BUTTONS, pressTo } from '../ui/device';
 import type { Scene } from './scene';
 
-interface Card {
+export interface Card {
   big?: string;
   sub?: string;
   lines?: string[];
@@ -21,8 +21,17 @@ const HOLD = 230;
 
 const star = (i: number, k: number): number => ((Math.imul(i + 1, 2654435761) >>> (k * 5)) & 1023) / 1023;
 
+/** The cards before the credits. With no dedication there is no card for one, not a blank screen. */
+export function endingCards(dedication: readonly string[] = dedicationLines()): Card[] {
+  return [
+    { big: 'CHAPTER ONE', sub: 'THE GREEN MEMORY', lines: ['Complete'], color: '#ffd45c' },
+    ...(dedication.length > 0 ? [{ lines: [...dedication], color: '#f4eef8' }] : []),
+    { lines: ['Somewhere past the Clockwork,', 'the rest of the story is waiting.', '', 'To be continued...', '', GIFT.nextChapter], color: '#cfc4de' },
+  ];
+}
+
 /**
- * The end of the chapter: a title card, the dedication, a promise of more,
+ * The end of the chapter: a title card, the dedication if there is one, a promise of more,
  * then the credits. Any press of confirm moves things along. It sits on top
  * of the world and hands control back when it is done, so you can keep playing.
  */
@@ -34,15 +43,9 @@ export class EndingScene implements Scene {
   private phase: 'in' | 'cards' | 'credits' | 'thanks' = 'in';
   private scroll = 0;
   private cart: Drawable | null = null;
-  private readonly cards: Card[];
+  private readonly cards = endingCards();
 
-  constructor(private readonly opts: { replay?: boolean } = {}) {
-    this.cards = [
-      { big: 'CHAPTER ONE', sub: 'THE GREEN MEMORY', lines: ['Complete'], color: '#ffd45c' },
-      { lines: dedicationLines(), color: '#f4eef8' },
-      { lines: ['Somewhere past the Clockwork,', 'the rest of the story is waiting.', '', 'To be continued...', '', GIFT.nextChapter], color: '#cfc4de' },
-    ];
-  }
+  constructor(private readonly opts: { replay?: boolean } = {}) {}
 
   enter(game: Game): void {
     this.cart = toDrawable(parsePixels(cartridge(), MASTER, 'cartridge'));

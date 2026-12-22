@@ -28,4 +28,4 @@ Written from what was actually run, not what was planned.
 * After the chapter ends you keep playing in the Stag's Hollow. Nothing new happens there, but the town and its people react to the Stag being gone.
 
 ## Privacy
-The repository is public. The only personal text in the game is the placeholder dedication in `src/content/gift.ts`.
+The repository is public. The only personal text in the game is the short dedication (initials and nicknames) in `src/content/gift.ts`.

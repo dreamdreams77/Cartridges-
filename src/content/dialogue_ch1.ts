@@ -1,5 +1,5 @@
 import type { DialogueDef } from '../world/types';
-import { dedicationLines } from './gift';
+import { tvLines } from './gift';
 import { buildLines } from '../dev/build';
 
 /**
@@ -321,7 +321,7 @@ const list: DialogueDef[] = [
       ...buildLines().map((text) => ({ text })),
     ],
   },
-  { id: 'dev_dedication', lines: dedicationLines().filter((l) => l !== '').map((text) => ({ text })) },
+  { id: 'dev_dedication', lines: tvLines().map((text) => ({ text })) },
   {
     id: 'dev_credits',
     lines: [{ text: 'The arcade cabinet has one game on it. It is this one. The attract mode is the credits.' }],

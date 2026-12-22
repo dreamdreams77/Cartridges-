@@ -109,7 +109,7 @@ More: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). There is also a build log 
 
 ## Make it yours
 
-The dedication, optional "For" and "From" lines and the credits are all in **`src/content/gift.ts`**. Edit the text and rebuild. It ships with a neutral placeholder; no names or personal details are in the game.
+The dedication, optional "For" and "From" lines and the credits are all in **`src/content/gift.ts`**. Edit the text and rebuild. The dedication shows after the chapter and on the TV in the Developer's Room; any part left empty is not shown.
 
 The picture people see when a link is shared is `public/preview.png`, made from the game's own art by `npx tsx tools/scripts/make-preview.ts`. Its address is written out in full in `index.html` (the `og:` lines), so change it there if you host the game somewhere else.
 
