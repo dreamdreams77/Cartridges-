@@ -9,6 +9,9 @@ import type { CombatEvent } from '../combat/types';
 import { Assets, type AnimatedDrawable } from '../render/assets';
 import { CombatView } from '../render/combat_view';
 import { Darkness } from '../render/darkness';
+import { Motion, PixelAxis } from '../render/motion';
+import { castHold, swingHold, type Hold } from '../render/swing';
+import type { MeleeStep } from '../combat/heroes';
 import type { Drawable, Gfx } from '../render/gfx';
 import { drawBanner, drawDialogueBox, drawPrompt } from '../ui/dialogue_box';
 import { drawCallout, drawHud } from '../ui/hud';
@@ -27,6 +30,10 @@ import { TEXT_SPEED } from '../core/settings';
 const TAP_SLACK = 7;
 /** How far away a ranged hero will shoot a tapped enemy from. Melee heroes walk until the swing itself would connect. */
 const RANGED_GO = 96;
+/** What damage numbers and callouts are written in. */
+const NUMBER_COLORS = ['#f4eef8', '#ffd45c', '#8a78a8', '#e0524d', '#e8a83a', '#cfc4de', '#ff7ab8', '#5fd4d0'];
+/** Milliseconds a picture may spend preparing artwork for later. */
+const PREPARE_MS = 2;
 /** How close a creature must be before a new player is shown how to fight. */
 const HINT_ENEMY_PX = 110;
 
@@ -51,7 +58,10 @@ interface Callout {
 export class WorldScene implements Scene, TouchWorld {
   readonly world: World;
   private readonly assets = new Assets(WORLD_CONTENT);
-  private readonly view = new CombatView(this.assets);
+  private readonly motion = new Motion();
+  private readonly view = new CombatView(this.assets, this.motion);
+  private readonly camX = new PixelAxis();
+  private readonly camY = new PixelAxis();
   private readonly dark = new Darkness();
   private ground: Drawable | null = null;
   private groundMap = '';
@@ -102,6 +112,7 @@ export class WorldScene implements Scene, TouchWorld {
     });
     this.save();
     game.touchWorld = this;
+    for (const color of NUMBER_COLORS) game.font.prepare(color);
   }
 
   exit(game: Game): void {
@@ -308,7 +319,9 @@ export class WorldScene implements Scene, TouchWorld {
       game.scenes.push(new PauseMenu(this.world, (h) => this.assets.character(h).idle.down));
       return;
     }
-    this.world.update(input);
+    const w = this.world;
+    this.motion.remember(game.frame, [w.player, w.camera], w.npcs, w.combat.enemies, w.combat.projectiles, w.combat.fx);
+    w.update(input);
     // That step may have put the ending on top. The music and the buttons are its business now.
     if (game.scenes.top !== this) return;
     if (this.world.dialogue && !this.world.dialogue.isClosed) {
@@ -367,9 +380,13 @@ export class WorldScene implements Scene, TouchWorld {
     }
   }
 
-  render(_game: Game, g: Gfx): void {
+  render(game: Game, g: Gfx): void {
     const w = this.world;
     if (!this.ground || this.groundMap !== w.mapDef.id) this.bake();
+    else this.assets.prepare(PREPARE_MS);
+    this.motion.begin(game.frame, game.between);
+    const hero = this.motion.at(w.player);
+    const cam = this.motion.at(w.camera);
     const tick = w.tick;
     const c = w.combat;
     const device = this.game?.device ?? 'keys';
@@ -378,7 +395,7 @@ export class WorldScene implements Scene, TouchWorld {
     const sh = this.game?.settings.calm ? 0 : c.shake;
     const ox = sh > 0.4 ? Math.round(Math.sin(tick * 2.3) * sh * 0.8) : 0;
     const oy = sh > 0.4 ? Math.round(Math.cos(tick * 3.1) * sh * 0.8) : 0;
-    g.setCamera(w.camera.x + ox, w.camera.y + oy);
+    g.setCamera(this.camX.place(hero.x, cam.x) + ox, this.camY.place(hero.y, cam.y) + oy);
     g.wblit(this.ground as Drawable, 0, 0);
     for (const t of this.animatedTiles) g.wblit(frameOf(t.art, tick), t.x * TILE, t.y * TILE);
 
@@ -387,8 +404,11 @@ export class WorldScene implements Scene, TouchWorld {
     for (const p of w.props) {
       if (p.def.shadow && p.def.layer !== 'floor') g.wblit(this.assets.shadow(p.def.shadow), p.x + (p.def.shadowAt?.x ?? 0), p.y + (p.def.shadowAt?.y ?? 0));
     }
-    for (const n of w.npcs) g.wblit(this.assets.shadow('s'), n.x - 8, n.y - 4);
-    g.wblit(this.assets.shadow('s'), w.player.x - 8, w.player.y - 4);
+    for (const n of w.npcs) {
+      const at = this.motion.at(n);
+      g.wblit(this.assets.shadow('s'), at.x - 8, at.y - 4);
+    }
+    g.wblit(this.assets.shadow('s'), hero.x - 8, hero.y - 4);
     this.view.drawGround(g, c, tick);
     this.drawGroundItems(g, tick);
     this.drawTrail(g);
@@ -442,7 +462,8 @@ export class WorldScene implements Scene, TouchWorld {
   private drawNpc(g: Gfx, n: Npc): void {
     const s = this.assets.character(n.def.look);
     const d = n.moving ? (s.walk[n.facing][walkFrame(n)] as Drawable) : s.idle[n.facing];
-    g.wblit(d, n.x - 8, n.y - 24);
+    const at = this.motion.at(n);
+    g.wblit(d, at.x - 8, at.y - 24);
   }
 
   private heroLook(): 'finder' | 'rook' | 'morrow' {
@@ -482,6 +503,7 @@ export class WorldScene implements Scene, TouchWorld {
     let alpha = 1;
     let dx = 0;
     let dy = 0;
+    let hold: Hold | null = null;
     switch (f.state) {
       case 'dodge':
         alpha = 0.55;
@@ -495,9 +517,16 @@ export class WorldScene implements Scene, TouchWorld {
         alpha = Math.max(0.15, 1 - f.t / 50);
         dy = Math.min(3, f.t / 8);
         break;
-      case 'attack':
+      case 'attack': {
+        const hero = w.combat.hero;
+        hold = hero.ranged ? castHold(f.t, hero.ranged.startup, f.shotDir, p.facing) : swingHold(f.step, f.t, hero.melee?.[f.step] as MeleeStep, p.facing);
+        if (hold.stride) d = s.walk[p.facing][1] as Drawable;
+        dx = p.facing === 'right' ? hold.lean : p.facing === 'left' ? -hold.lean : 0;
+        dy = p.facing === 'down' ? hold.lean : p.facing === 'up' ? -hold.lean : 0;
+        break;
+      }
       case 'special':
-        // A tiny crouch on the wind-up sells the swing.
+        // A tiny crouch on the wind-up sells it.
         if (f.t < 4) dy = 1;
         break;
       default:
@@ -505,26 +534,36 @@ export class WorldScene implements Scene, TouchWorld {
         if (f.invuln > 0 && f.invuln < 50 && (tick >> 2) % 2) alpha = 0.5;
     }
     const guard = f.state === 'guard';
-    if (guard && p.facing === 'up') this.drawGuard(g, p, f.guardT);
-    g.wblit(d, p.x - 8 + dx, p.y - 24 + dy, false, alpha);
-    if (guard && p.facing !== 'up') this.drawGuard(g, p, f.guardT);
-    if (f.chipOn > 0 && (tick >> 2) % 2 === 0) g.wblit(this.assets.fxFrame('puff', 0), p.x - 4, p.y - 6, false, 0.5);
+    const { x, y } = this.motion.at(p);
+    if (guard && p.facing === 'up') this.drawGuard(g, x, y, p.facing, f.guardT);
+    if (hold?.behind) this.drawWeapon(g, x + dx, y + dy, hold);
+    g.wblit(d, x - 8 + dx, y - 24 + dy, false, alpha);
+    if (hold && !hold.behind) this.drawWeapon(g, x + dx, y + dy, hold);
+    if (guard && p.facing !== 'up') this.drawGuard(g, x, y, p.facing, f.guardT);
+    if (f.chipOn > 0 && (tick >> 2) % 2 === 0) g.wblit(this.assets.fxFrame('puff', 0), x - 4, y - 6, false, 0.5);
   }
 
-  private drawGuard(g: Gfx, p: { x: number; y: number; facing: string }, t: number): void {
+  private drawWeapon(g: Gfx, x: number, y: number, hold: Hold): void {
+    const c = this.world.combat;
+    const { d, gx, gy } = this.assets.weapon(c.hero.ranged ? 'wand' : c.fight.step === 2 ? 'ember_blade' : 'blade', hold.octant);
+    // Whole pixels first, so the hand stays on the body while both move.
+    g.wblit(d, Math.round(x) + hold.x - gx, Math.round(y) - 9 + hold.y - gy);
+  }
+
+  private drawGuard(g: Gfx, x: number, y: number, facing: string, t: number): void {
     const d = this.assets.fxFrame('guard', t <= PARRY_WINDOW ? 1 : 0);
-    switch (p.facing) {
+    switch (facing) {
       case 'left':
-        g.wblit(d, p.x - 15, p.y - 19);
+        g.wblit(d, x - 15, y - 19);
         break;
       case 'right':
-        g.wblit(d, p.x + 5, p.y - 19);
+        g.wblit(d, x + 5, y - 19);
         break;
       case 'up':
-        g.wblit(d, p.x - 5, p.y - 25);
+        g.wblit(d, x - 5, y - 25);
         break;
       default:
-        g.wblit(d, p.x - 5, p.y - 14);
+        g.wblit(d, x - 5, y - 14);
     }
   }
 
@@ -536,7 +575,8 @@ export class WorldScene implements Scene, TouchWorld {
 
     if (w.mapDef.dark) {
       const lit = w.party.hasChip('lantern_patch');
-      const windows = [{ x: w.player.x - g.camX, y: w.player.y - 10 - g.camY, r: lit ? 92 : 44 }];
+      const hero = this.motion.at(w.player);
+      const windows = [{ x: hero.x - g.camX, y: hero.y - 10 - g.camY, r: lit ? 92 : 44 }];
       for (const p of w.props) {
         const l = p.def.light;
         if (l) windows.push({ x: p.x + l.x - g.camX, y: p.y + l.y - g.camY, r: Math.round(l.r * 0.9) });

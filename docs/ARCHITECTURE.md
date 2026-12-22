@@ -15,7 +15,7 @@ keyboard / touch / gamepad
         |                                                    | events
    requestAnimationFrame --> Scene.render(game, gfx) <--------+
         |
-   Gfx (320x180 back buffer) --> Screen.present() --> integer-scaled canvas
+   Gfx (320x180 back buffer) --> Screen.present() --> 320x180 canvas, enlarged by the browser
 ```
 
 ## Modules
@@ -50,7 +50,7 @@ Versioned JSON, three slots, checksum, write to a temp key then commit, previous
 
 ## Resolution and scaling
 
-320x180 back buffer. `computeLayout` picks a whole-number scale when it wastes under 12 percent of the window, otherwise fills. Output uses `imageSmoothingEnabled = false`. Touch controls are a DOM overlay, so they get real multi-touch and large hit targets.
+320x180 back buffer. `computeLayout` picks a whole-number scale when it wastes under 12 percent of the window, otherwise fills. The visible canvas is also 320x180 and CSS enlarges it with `image-rendering: pixelated`, which the graphics hardware does for next to nothing; drawing the enlarged picture ourselves halved the frame rate on a slow processor. Touch controls are a DOM overlay, so they get real multi-touch and large hit targets.
 
 ## Sound
 
@@ -74,5 +74,6 @@ No third-party code or art ships in the game, and the game has no runtime depend
 * **Console** (`src/dev/console.ts`, exposed as `window.cz`). Works through the world's normal public methods (`give`, `load`, `unlockHero`, flags). The one exception is `god`, a debug flag on `Combat` that is never saved.
 * **Touch** (`src/input/touchmodel.ts`, `src/input/touch.ts`). `TouchModel` is a pure state machine (taps, drags, walking to a tapped thing, menu scrolling) with no DOM; it drives the same `InputManager` as the keyboard and pad, and asks the world what a tap means through the small `TouchWorld` interface that `WorldScene` implements. `touch.ts` is the DOM side: pointer events, the buttons (placed by the pure `placeButtons`) and the optional joystick. A touch frame carries an optional `assist` flag that the simulation reads for aim assist; keyboard and pad frames never have it. See `docs/MOBILE_CONTROLS.md`.
 * **Gamepad** (`src/input/gamepad.ts`). `readPad` is a pure mapping from a standard-layout pad to actions; `GamepadPoller` diffs it each step and calls the same `InputManager.press/release/setStick` that the keyboard and touch use, so nothing downstream knows which device you are using.
+* **Smooth motion** (`src/core/loop.ts`, `src/render/motion.ts`). The simulation steps 60 times a second whatever the screen does. `FixedStep` snaps wobbly frame times to whole steps, and `between` says how far a picture is from the previous step to the latest; `Motion` draws moving things that far along without touching the simulation. `PixelAxis` rounds the camera so that the hero does not flicker by a pixel. Fight artwork is built a little per picture ahead of time (`Assets.prepare`), never in the middle of a swing.
 * **CRT filter** (`src/render/crt.ts`). A second canvas, exactly over the game canvas, that draws the 320x180 back buffer through a fragment shader. It owns its failure handling and reports `active`; `Game` falls back to scanlines when it is not.
 * **Build info** (`src/dev/build.ts`, injected by `vite.config.ts`). Commit, date and size facts come from the build itself.

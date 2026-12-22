@@ -52,8 +52,9 @@ body {
 
 #game {
   display: block;
-  image-rendering: pixelated;
+  /* The canvas is 320x180 and scaled up here, so this is what keeps the pixels square. */
   image-rendering: crisp-edges;
+  image-rendering: pixelated;
   background: #000;
   outline: none;
 }

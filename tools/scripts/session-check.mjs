@@ -240,6 +240,45 @@ const checks = {
     check('a replay hands you back your own game, progress and all', r, { during: true, after: false, xp: 3 });
   },
 
+  async 'a smooth picture'() {
+    const page = await open(PHONE, () => {
+      // Our own screen: 90 pictures a second, which never lines up with 60 steps a second.
+      let queue = [];
+      window.requestAnimationFrame = (f) => queue.push(f);
+      window.__picture = (t) => {
+        const now = queue;
+        queue = [];
+        for (const f of now) f(t);
+      };
+    });
+    await started(page);
+    const r = await page.evaluate(() => {
+      const g = window.__game;
+      let t = 1000;
+      const picture = () => window.__picture((t += 1000 / 90));
+      const canvas = g.screen.canvas;
+      g.input.pulse('confirm');
+      for (let i = 0; i < 400; i++) picture();
+      const scene = g.scenes.top;
+      const w = scene.world;
+      w.load('forest_edge', 'from_town');
+      w.combat.enemies.length = 0;
+      for (let i = 0; i < 120; i++) picture();
+      const at = [];
+      g.input.press('right');
+      for (let i = 0; i < 60; i++) {
+        picture();
+        at.push(scene.motion.at(w.player).x);
+      }
+      g.input.release('right');
+      const moved = at.slice(11).map((x, i) => x - at[10 + i]);
+      return { canvas: [canvas.width, canvas.height, getComputedStyle(canvas).imageRendering], waiting: scene.assets.todo.length, uneven: Math.max(...moved) - Math.min(...moved) > 0.02 };
+    });
+    check('the browser does the enlarging, with square pixels', r.canvas, [320, 180, 'pixelated']);
+    check('fight artwork is ready before the first fight', r.waiting, 0);
+    check('a 90 Hz screen shows an even walk', r.uneven, false);
+  },
+
   async 'browser shortcuts'() {
     const page = await open();
     await started(page);

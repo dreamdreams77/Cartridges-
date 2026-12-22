@@ -8,8 +8,9 @@ import type { PropDef, TileDef, WorldContent } from '../world/types';
 import type { TileMap } from '../world/tilemap';
 import { composeEdges, hasEdges, type EdgeSources } from './autotile';
 import { toDrawable, type Drawable } from './gfx';
-import { buildCreature, mirrored, type CreatureId, type PoseSet } from '../art/enemies';
+import { CREATURE_IDS, buildCreature, mirrored, type CreatureId, type PoseSet } from '../art/enemies';
 import * as FX from '../art/fx';
+import { heldWeapon, type Octant, type WeaponId } from '../art/weapons';
 import { iconImage } from '../art/icons';
 import { ITEMS } from '../content/items';
 import { blank, hexToRgba, parsePixels, silhouette, swapColors, type PixelImage } from './pixels';
@@ -19,6 +20,9 @@ export interface AnimatedDrawable {
   /** Ticks per frame, 0 for still images. */
   speed: number;
 }
+
+const FX_FRAMES = { spark: FX.HIT_SPARK, block: FX.BLOCK_SPARK, burst: FX.BURST, puff: FX.PUFF, bolt: FX.BOLT, seed: FX.SEED, star: FX.STAR_FALL, spike: FX.SPIKES, flame: FX.FLAME, guard: FX.GUARD_UP } as const;
+type FxSet = keyof typeof FX_FRAMES;
 
 export interface CharacterSprites {
   idle: Record<Dir, Drawable>;
@@ -39,7 +43,46 @@ export class Assets {
   private cache = new Map<string, Drawable>();
   private creatures = new Map<CreatureId, PoseSet>();
 
+  private todo: Array<() => void> | null = null;
+
   constructor(private readonly content: WorldContent) {}
+
+  /**
+   * Build artwork before it is needed, a little per picture. Everything is made on first use and
+   * kept, and in a fight "first use" would be the middle of a swing.
+   */
+  prepare(ms: number): void {
+    this.todo ??= this.fightArt();
+    const end = performance.now() + ms;
+    let job: (() => void) | undefined;
+    while (performance.now() < end && (job = this.todo.pop())) job();
+  }
+
+  /** Everything a fight can show, last first. */
+  private fightArt(): Array<() => void> {
+    const jobs: Array<() => void> = [];
+    for (const id of [...CREATURE_IDS].reverse()) {
+      // Drawing a creature's poses is a job of its own; it adds the finished versions as further jobs.
+      jobs.push(() => {
+        for (const pose of Object.keys(this.poses(id))) {
+          for (const mirror of [false, true]) for (const flash of [false, true]) jobs.push(() => this.pose(id, pose, mirror, flash));
+        }
+      });
+    }
+    for (let r = 3; r <= 32; r++) jobs.push(() => this.ring(r, '#f4eef8'), () => this.ring(r, '#f2913d'));
+    for (const phase of [0, 1]) jobs.push(() => this.disc(14, '#e0524d', phase), () => this.disc(18, '#5fd4d0', phase));
+    for (const dir of ['up', 'down', 'left', 'right'] as const) for (let step = 0; step < 4; step++) jobs.push(() => this.slash(step, dir));
+    for (const set of Object.keys(FX_FRAMES) as FxSet[]) FX_FRAMES[set].forEach((_, i) => jobs.push(() => this.fxFrame(set, i)));
+    for (const id of ['blade', 'ember_blade', 'wand'] as const) for (let o = 0; o < 8; o++) jobs.push(() => this.weapon(id, o));
+    jobs.push(() => this.daze(), () => this.icon('heart'), () => this.character('morrow'), () => this.character('rook'));
+    return jobs;
+  }
+
+  private poses(id: CreatureId): PoseSet {
+    let set = this.creatures.get(id);
+    if (!set) this.creatures.set(id, (set = buildCreature(id)));
+    return set;
+  }
 
   // ------------------------------------------------------------------ tiles
 
@@ -191,12 +234,7 @@ export class Assets {
     const key = `c:${id}:${pose}:${mirror ? 1 : 0}:${flash ? 1 : 0}`;
     let d = this.cache.get(key);
     if (!d) {
-      let set = this.creatures.get(id);
-      if (!set) {
-        set = buildCreature(id);
-        this.creatures.set(id, set);
-      }
-      let im = set[pose];
+      let im = this.poses(id)[pose];
       if (!im) throw new Error(`Creature "${id}" has no pose "${pose}"`);
       if (mirror) im = mirrored(im);
       if (flash) im = silhouette(im, '#f4eef8');
@@ -221,11 +259,16 @@ export class Assets {
     return this.memo(`slash:${step}:${dir}`, () => FX.slashSprite(step, dir));
   }
 
-  fxFrame(set: 'spark' | 'block' | 'burst' | 'puff' | 'bolt' | 'seed' | 'star' | 'spike' | 'flame' | 'guard', i: number): Drawable {
-    const lists = { spark: FX.HIT_SPARK, block: FX.BLOCK_SPARK, burst: FX.BURST, puff: FX.PUFF, bolt: FX.BOLT, seed: FX.SEED, star: FX.STAR_FALL, spike: FX.SPIKES, flame: FX.FLAME, guard: FX.GUARD_UP } as const;
-    const list = lists[set];
+  fxFrame(set: FxSet, i: number): Drawable {
+    const list = FX_FRAMES[set];
     const n = Math.max(0, Math.min(list.length - 1, i));
     return this.memo(`fx:${set}:${n}`, () => list[n] as PixelImage);
+  }
+
+  /** A weapon in the hand, pointing one of eight ways, and where in the image the hand goes. */
+  weapon(id: WeaponId, octant: Octant): { d: Drawable; gx: number; gy: number } {
+    const h = heldWeapon(id, octant);
+    return { d: this.memo(`weapon:${id}:${octant}`, () => h.img), gx: h.grip.x, gy: h.grip.y };
   }
 
   daze(): Drawable {

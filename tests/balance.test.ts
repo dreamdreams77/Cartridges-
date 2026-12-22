@@ -21,9 +21,10 @@ describe('the Forgotten Stag, fought by a simple bot', () => {
     expect(avg).toBeGreaterThan(40);
   });
 
-  it('rewards dodging: a bot that dodges windups takes less damage than one that never does', () => {
-    const d = seeds.map((s) => fightStag(3, true, s)).reduce((a, r) => a + r.damage, 0);
-    const n = seeds.map((s) => fightStag(3, false, s)).reduce((a, r) => a + r.damage, 0);
-    expect(d).toBeLessThan(n);
-  });
+  it.each([2, 3])('rewards dodging: a level %i bot that dodges windups takes less damage than one that never does', (level) => {
+    // Single fights vary a lot, so this needs many of them to say anything.
+    const many = Array.from({ length: 100 }, (_, i) => 1000 + i * 37);
+    const damage = (dodges: boolean): number => many.reduce((a, s) => a + fightStag(level, dodges, s).damage, 0);
+    expect(damage(true)).toBeLessThan(damage(false));
+  }, 30_000);
 });

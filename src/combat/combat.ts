@@ -170,6 +170,9 @@ export function playerHurtbox(p: { x: number; y: number }): Rect {
   return { x: p.x - 5, y: p.y - 18, w: 10, h: 16 };
 }
 
+/** Hits that freeze the picture at least this many steps are heavy enough to shake it too. */
+const HEAVY_HIT = 4;
+
 function circleHitsRect(cx: number, cy: number, r: number, b: Rect): boolean {
   const nx = Math.max(b.x, Math.min(cx, b.x + b.w));
   const ny = Math.max(b.y, Math.min(cy, b.y + b.h));
@@ -199,6 +202,8 @@ export class Combat {
   hitstop = 0;
   /** Screen shake strength, decays on its own. */
   shake = 0;
+  /** The arc of the swing under way. The hero steps into a swing, and the arc goes along. */
+  private arc: Fx | null = null;
   tick = 0;
   /** Buttons pressed while the picture was frozen on a hit. They count on the next step that runs. */
   private latePresses = 0;
@@ -545,7 +550,10 @@ export class Combat {
       if (f.t >= ms.startup && f.t < ms.startup + ms.active) {
         if (!f.hitDone) {
           f.hitDone = true;
-          this.addFx({ kind: 'slash', x: p.x, y: p.y - 8, life: Math.ceil((ms.active + 3) / scale), dir: p.facing, step: f.step });
+          this.arc = this.addFx({ kind: 'slash', x: p.x, y: p.y - 8, life: Math.ceil((ms.active + 3) / scale), dir: p.facing, step: f.step });
+        } else if (this.arc) {
+          this.arc.x = p.x;
+          this.arc.y = p.y - 8;
         }
         const v = DIR_VEC[p.facing];
         this.applyPlayerHit(
@@ -682,7 +690,7 @@ export class Combat {
           const d = norm(e.x - p.x, e.y - p.y);
           this.damageEnemy(
             e,
-            { rect: hb, damage: this.stats.atk * 3, kb: 4.5, dir: d, element: 'ember', hitstop: 6, breaksGuard: true, from: { x: p.x, y: p.y }, tag: 'special' },
+            { rect: hb, damage: this.stats.atk * 3, kb: 4.5, dir: d, element: 'ember', hitstop: 4, breaksGuard: true, from: { x: p.x, y: p.y }, tag: 'special' },
             false,
           );
         }
@@ -766,7 +774,7 @@ export class Combat {
           this.meter = Math.min(METER_MAX, this.meter + 18);
           if (opts.attacker && !opts.attacker.def.boss) opts.attacker.status.stun = Math.max(opts.attacker.status.stun, 80);
           f.invuln = 20;
-          this.hitstop = 7;
+          this.hitstop = 5;
           this.shake = Math.max(this.shake, 2);
           return false;
         }
@@ -799,7 +807,7 @@ export class Combat {
     f.hits.clear();
     f.comboStep = 0;
     f.comboReset = 0;
-    this.hitstop = 5;
+    this.hitstop = 3;
     this.shake = Math.max(this.shake, 4);
     this.emit({ type: 'hitPlayer', x: p.x, y: p.y - 10, damage: d });
     this.addFx({ kind: 'spark', x: p.x, y: p.y - 10, life: 10 });
@@ -880,8 +888,10 @@ export class Combat {
     }
     e.hp -= final;
     e.flash = 6;
-    this.hitstop = Math.max(this.hitstop, blocked ? 2 : spec.hitstop);
-    this.shake = Math.max(this.shake, spec.tag === 'special' ? 3 : 1);
+    // Freezing the picture sells a heavy hit, but on every hit it just looks like stutter. Shots land
+    // while you are on the move, so they never freeze or shake anything.
+    this.hitstop = Math.max(this.hitstop, Math.min(blocked ? 2 : 9, spec.hitstop));
+    if (spec.hitstop >= HEAVY_HIT) this.shake = Math.max(this.shake, spec.tag === 'special' ? 3 : 1);
     if (gainMeter && !blocked) this.meter = Math.min(METER_MAX, this.meter + (spec.tag === 'bolt' ? 2 : 3.5));
     if (!blocked && !e.def.heavy) {
       e.vx = spec.dir.x * spec.kb;
@@ -1085,9 +1095,11 @@ export class Combat {
     this.hazards.push({ ...h, t: 0, done: false });
   }
 
-  addFx(f: Omit<Fx, 't'>): void {
-    this.fx.push({ ...f, t: 0 });
+  addFx(f: Omit<Fx, 't'>): Fx {
+    const fx = { ...f, t: 0 };
+    this.fx.push(fx);
     if (this.fx.length > 120) this.fx.splice(0, this.fx.length - 120);
+    return fx;
   }
 
   // ------------------------------------------------------------ projectiles
@@ -1100,7 +1112,7 @@ export class Combat {
       if (!circleHitsRect(b.x, b.y, b.r, hb)) continue;
       b.hits.add(e);
       const d = norm(b.vx, b.vy);
-      this.damageEnemy(e, { rect: hb, damage: b.dmg, kb: b.kb, dir: d, element: b.element, hitstop: 2, from: { x: b.x - b.vx * 4, y: b.y - b.vy * 4 + 10 }, tag: 'bolt' }, true);
+      this.damageEnemy(e, { rect: hb, damage: b.dmg, kb: b.kb, dir: d, element: b.element, hitstop: 0, from: { x: b.x - b.vx * 4, y: b.y - b.vy * 4 + 10 }, tag: 'bolt' }, true);
       if (b.pierce-- <= 0) {
         b.life = 0;
         break;
@@ -1151,7 +1163,7 @@ export class Combat {
             if (e.dead || e.hidden) continue;
             const hb = hurtbox(e, e.def.hurt.w, e.def.hurt.h);
             if (!circleHitsRect(h.x, h.y, h.r, hb)) continue;
-            this.damageEnemy(e, { rect: hb, damage: h.damage, kb: 2.5, dir: norm(e.x - h.x, e.y - h.y), element: h.element, hitstop: 3, breaksGuard: true, from: { x: h.x, y: h.y }, tag: 'special' }, false);
+            this.damageEnemy(e, { rect: hb, damage: h.damage, kb: 2.5, dir: norm(e.x - h.x, e.y - h.y), element: h.element, hitstop: 0, breaksGuard: true, from: { x: h.x, y: h.y }, tag: 'special' }, false);
           }
           this.addFx({ kind: 'star', x: h.x, y: h.y, life: 16 });
         }
