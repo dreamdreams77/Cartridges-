@@ -132,7 +132,8 @@ describe('content is internally consistent', () => {
       for (const n of m.npcs ?? []) expect(C.npcs[n.npc], `${m.id} npc ${n.npc}`).toBeDefined();
       for (const i of m.interacts ?? []) {
         const ids = [...(i.dialogue ? [i.dialogue] : []), ...(i.choices ?? []).map((c) => c.id)];
-        expect(ids.length, `${m.id} interact ${i.id} says nothing`).toBeGreaterThan(0);
+        if (i.goto) expect(C.maps[i.goto.map]?.spawns.some((s) => s.id === i.goto!.spawn), `${m.id} interact ${i.id} leads nowhere`).toBe(true);
+        else expect(ids.length, `${m.id} interact ${i.id} says nothing`).toBeGreaterThan(0);
         for (const id of ids) expect(C.dialogues[id], `${m.id} interact ${i.id} -> ${id}`).toBeDefined();
       }
       for (const e of m.exits ?? []) {
@@ -360,5 +361,73 @@ describe('World simulation', () => {
 
   it('tile size constant is the one the art assumes', () => {
     expect(TILE).toBe(16);
+  });
+});
+
+describe('front doors in town', () => {
+  const run = (w: World, n: number, frame = idle) => {
+    for (let i = 0; i < n; i++) w.update(frame);
+  };
+  const outside = (x: number, y: number, facing: Dir): World => {
+    const w = newWorld('continue_town', 'arrival');
+    w.npcs.length = 0;
+    Object.assign(w.player, { x, y, facing });
+    return w;
+  };
+  const houses = [
+    { id: 'mabels_house', x: 88, y: 262 },
+    { id: 'pips_house', x: 88, y: 102 },
+  ];
+
+  for (const h of houses) {
+    it(`${h.id}: walk up into the door, walk down to leave, and you are back on the step`, () => {
+      const w = outside(h.x, h.y + 14, 'up');
+      run(w, 120, makeFrame({ held: ['up'] }));
+      expect(w.mapDef.id).toBe(h.id);
+      run(w, 150, makeFrame({ held: ['down'] }));
+      expect(w.mapDef.id).toBe('continue_town');
+      expect(Math.abs(w.player.x - h.x)).toBeLessThan(6);
+      expect(w.player.y).toBeGreaterThan(h.y);
+      // Standing on the step does not pull you back in.
+      run(w, 120);
+      expect(w.mapDef.id).toBe('continue_town');
+    });
+
+    it(`${h.id}: pressing A at the door goes in too, without saying anything`, () => {
+      const w = outside(h.x, h.y + 6, 'up');
+      expect(w.currentTarget()).toMatchObject({ kind: 'interact' });
+      w.update(press('confirm'));
+      expect(w.dialogue).toBeNull();
+      run(w, 60);
+      expect(w.mapDef.id).toBe(h.id);
+    });
+
+    it(`${h.id}: walking along the wall, or a save left facing the door, does not take you in`, () => {
+      const w = outside(h.x - 20, h.y - 1, 'right');
+      run(w, 40, makeFrame({ held: ['right'] }));
+      expect(w.player.x).toBeGreaterThan(h.x + 10);
+      expect(w.mapDef.id).toBe('continue_town');
+      const still = outside(h.x, h.y - 3, 'up');
+      run(still, 60);
+      expect(still.mapDef.id).toBe('continue_town');
+    });
+  }
+
+  it('a game saved indoors opens indoors, and the rooms notice what you have done', () => {
+    const w = newWorld('pips_house', 'door');
+    const again = newWorld('continue_town', 'arrival');
+    again.restore(w.snapshot());
+    expect(again.mapDef.id).toBe('pips_house');
+    const reads = (flags: string[], x: number, y: number, map: string): string | undefined => {
+      const v = newWorld(map, 'door');
+      for (const f of flags) v.flags.add(f);
+      Object.assign(v.player, { x, y, facing: 'up' });
+      v.update(press('confirm'));
+      return v.dialogue?.def.id;
+    };
+    expect(reads([], 125, 55, 'pips_house')).toBe('pips_hook');
+    expect(reads(['q.lantern.started', 'q.lantern.done'], 125, 55, 'pips_house')).toBe('pips_hook_lit');
+    expect(reads(['met_pip'], 164, 55, 'pips_house')).toBe('pips_drawings_you');
+    expect(reads(['q.names.started', 'q.names.done'], 104, 105, 'mabels_house')).toBe('mabels_desk_names');
   });
 });

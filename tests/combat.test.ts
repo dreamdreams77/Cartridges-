@@ -526,3 +526,42 @@ describe('The Forgotten Stag', () => {
     expect(play()).toEqual(play());
   });
 });
+
+describe('mosslings give you time to get out of the way', () => {
+  /** One mossling 40px to the right, about to crouch. Returns whether it hit, for a player who does `act` that many steps after the crouch begins. */
+  const jumped = (act: InputFrame, after: number): boolean => {
+    const w = arena([{ type: 'mossling', x: 140, y: 128 }]);
+    const e = w.combat.enemies[0]!;
+    e.state = 'chase';
+    let since = -1;
+    let hit = false;
+    w.combat.events.on('event', (v) => {
+      if (v.type === 'telegraph') since = 0;
+      if (v.type === 'hitPlayer') hit = true;
+    });
+    for (let i = 0; i < 200 && e.state !== 'recover'; i++) {
+      w.update(since >= after ? act : emptyFrame());
+      if (since >= 0) since++;
+    }
+    expect(e.state).toBe('recover');
+    return hit;
+  };
+
+  it('standing still gets you hit', () => {
+    expect(jumped(emptyFrame(), 0)).toBe(true);
+  });
+
+  it('just walking aside is enough, whether you react in a quarter or four tenths of a second', () => {
+    for (const after of [15, 18, 21, 24]) for (const way of ['up', 'down'] as const) expect(jumped(hold(way), after), `${way} after ${after} steps`).toBe(false);
+  });
+
+  it('never closes in faster than the hero can walk away', () => {
+    const w = arena([{ type: 'mossling', x: 170, y: 128 }]);
+    const e = w.combat.enemies[0]!;
+    e.state = 'chase';
+    const x = e.x;
+    run(w, 20);
+    expect(x - e.x).toBeGreaterThan(4);
+    expect(x - e.x).toBeLessThan(20 * 0.6);
+  });
+});

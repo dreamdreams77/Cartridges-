@@ -40,7 +40,13 @@ const norm = (x: number, y: number): { x: number; y: number } => {
 };
 
 // ---------------------------------------------------------------- Mossling
-// A hopping pile of moss that remembers being a bush. It winds up, then leaps.
+// A hopping pile of moss that remembers being a bush. It winds up, picks its
+// spot, then leaps at it. It is the first thing anyone fights, so the crouch is
+// long enough to see, and stepping aside once it has picked always works.
+
+const MOSS_WINDUP = 30;
+/** How long before the leap it stops following you with its aim. */
+const MOSS_COMMIT = 12;
 
 const mossling: EnemyDef = {
   id: 'mossling',
@@ -66,31 +72,33 @@ const mossling: EnemyDef = {
       case 'chase': {
         c.faceToward(e);
         const v = norm(c.target.x - e.x, c.target.y - e.y);
-        c.moveEnemy(e, v.x * 0.55, v.y * 0.55);
-        if (d < 52 && e.t > 16) c.setState(e, 'windup');
+        c.moveEnemy(e, v.x * 0.45, v.y * 0.45);
+        if (d < 48 && e.t > 16) c.setState(e, 'windup');
         if (d > 200) c.setState(e, 'idle');
         break;
       }
       case 'windup': {
-        c.faceToward(e);
         if (e.t === 1) c.emit({ type: 'telegraph', x: e.x, y: e.y });
-        if (e.t >= 22) {
+        if (e.t <= MOSS_WINDUP - MOSS_COMMIT) {
+          c.faceToward(e);
           const v = norm(c.target.x - e.x, c.target.y - e.y);
           e.data.dx = v.x;
           e.data.dy = v.y;
+        }
+        if (e.t >= MOSS_WINDUP) {
           e.data.hit = 0;
           c.setState(e, 'leap');
         }
         break;
       }
       case 'leap': {
-        const wall = c.moveEnemy(e, (e.data.dx ?? 0) * 2.7, (e.data.dy ?? 0) * 2.7);
+        const wall = c.moveEnemy(e, (e.data.dx ?? 0) * 2.3, (e.data.dy ?? 0) * 2.3);
         if (!e.data.hit && c.strike(e, { x: e.x - 7, y: e.y - 13, w: 14, h: 13 }, 8, 2.6)) e.data.hit = 1;
         if (e.t >= 16 || wall) c.setState(e, 'recover');
         break;
       }
       case 'recover':
-        if (e.t >= 36) c.setState(e, 'chase');
+        if (e.t >= 42) c.setState(e, 'chase');
         break;
     }
   },
@@ -191,7 +199,7 @@ const brambleGuard: EnemyDef = {
 // ------------------------------------------------------ The Forgotten Stag
 // The thing at the heart of the forest. Three phases, each meaner than the last.
 
-const STAG_HP = 800;
+const STAG_HP = 850;
 
 function stagPhase(e: Enemy): number {
   const f = e.hp / e.maxHp;

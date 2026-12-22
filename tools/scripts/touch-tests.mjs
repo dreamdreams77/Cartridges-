@@ -374,6 +374,35 @@ async function suite(vp) {
     T('tapping open ground walks there and stops', Math.hypot(s.x - target.x, s.y - target.y) < 6 && s.stick.x === 0 && s.stick.y === 0, `at ${s.x.toFixed(1)},${s.y.toFixed(1)} want ${target.x},${target.y}`);
   }
 
+  // front doors
+  {
+    await L.newGame({ map: 'continue_town', spawn: 'arrival' });
+    await setup(() => {
+      const w = window.__game.scenes.top.world;
+      w.npcs.length = 0;
+      w.player.x = 150;
+      w.player.y = 288;
+      w.camera.snap(w.player.x, w.player.y - 8, w.tiles.pxW, w.tiles.pxH);
+    });
+    await L.wait(200);
+    const mapIs = async (id) => {
+      for (let i = 0; i < 60; i++) {
+        const w = await page.evaluate(() => ({ map: window.__game.scenes.top.world.mapDef.id, state: window.__game.scenes.top.world.state }));
+        if (w.map === id && w.state === 'play') return true;
+        await L.wait(60);
+      }
+      return false;
+    };
+    const door = await client(88, 246);
+    await F.tap(1, door.x, door.y, 40);
+    T('tapping the first house walks to the door and goes in', await mapIs('mabels_house'));
+    await L.wait(150);
+    await shot('house');
+    const mat = await client(160, 152);
+    await F.tap(1, mat.x, mat.y, 40);
+    T('tapping the doormat goes back out', await mapIs('continue_town'));
+  }
+
   // ============================================================ combat
   await L.newGame({ map: 'forest_edge', spawn: 'from_town', morrow: true });
   const place = (arg) =>

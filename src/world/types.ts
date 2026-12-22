@@ -45,6 +45,8 @@ export interface ExitDef {
   rect: Rect;
   /** Only open once this flag is set. */
   needs?: string;
+  /** Only while walking this way, so brushing past a front door does not take you inside. */
+  push?: Dir;
   to: string;
   spawn: string;
 }
@@ -55,6 +57,8 @@ export interface InteractDef {
   /** Plain text to read. Use `choices` when the words depend on what has happened. */
   dialogue?: string;
   choices?: DialogueChoice[];
+  /** A door: pressing confirm goes through it instead of saying something. */
+  goto?: { map: string; spawn: string };
 }
 
 /** Something you can be given: an item, or several. */

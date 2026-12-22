@@ -138,6 +138,66 @@ const list: DialogueDef[] = [
     ],
   },
 
+  // ------------------------------------------------------ inside the houses
+  {
+    id: 'mabels_desk',
+    lines: [
+      { text: 'An open record book. Every page is blank, and every page has been dusted.' },
+      { text: 'The quill beside it is trimmed and ready. It looks like it has been ready for a long time.' },
+    ],
+  },
+  {
+    id: 'mabels_desk_names',
+    lines: [
+      { text: 'The record book is open to a fresh page. Gilda. Ferris Oake. And a small, careful star.' },
+      { text: 'The ink is dry, but the book has been left open anyway, as if someone likes to look at it.' },
+    ],
+  },
+  {
+    id: 'mabels_hearth',
+    lines: [{ text: 'A small fire, with the kettle on. There are two cups on the mantel. One is for visitors. It has been washed so often that the pattern has come off.' }],
+  },
+  {
+    id: 'mabels_shelf',
+    lines: [{ text: 'Years of record books in perfect order. The spines do not say which years. You can tell this bothers her.' }],
+  },
+  {
+    id: 'mabels_bed',
+    lines: [{ text: 'Neatly made. A note is pinned to the blanket, in tidy handwriting: MABEL. THIS ONE IS YOURS.' }],
+  },
+  {
+    id: 'pips_hook',
+    lines: [
+      { text: 'An empty hook, at about Pip\'s height. The wall below it is darker, in the exact shape of a lantern.' },
+    ],
+  },
+  {
+    id: 'pips_hook_lit',
+    lines: [{ text: 'The lantern is back on its hook, dents and ribbon and all. It is lit. It is also the middle of the day.' }],
+  },
+  {
+    id: 'pips_drawings',
+    lines: [
+      { text: 'Crayon drawings, pinned to a string. A fountain with water in it. A forest that is smiling.' },
+      { text: 'The third page is blank, with a crayon left ready beside it.' },
+    ],
+  },
+  {
+    id: 'pips_drawings_you',
+    lines: [
+      { text: 'Crayon drawings, pinned to a string. A fountain with water in it. A forest that is smiling.' },
+      { text: 'The third one is new. It is somebody with a red scarf, walking all by themselves.' },
+    ],
+  },
+  {
+    id: 'pips_bed',
+    lines: [{ text: 'Not made. Under the pillow there is one biscuit, saved for an emergency.' }],
+  },
+  {
+    id: 'pips_boxes',
+    lines: [{ text: 'A box marked IMPORTANT. Inside are nine bottle caps, one smooth rock, and a smaller box marked MORE IMPORTANT.' }],
+  },
+
   // ----------------------------------------------------------- the forest
   { id: 'sign_forest', lines: [{ text: 'GREEN MEMORY. Please keep to the path. The path is the only part that remembers you.' }] },
   {

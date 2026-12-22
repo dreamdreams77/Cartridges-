@@ -75,6 +75,7 @@ export function checkMaps(content: WorldContent): string[] {
     for (const i of def.interacts ?? []) {
       if (!nearRect(i.rect, 14)) problems.push(`${id}: interact "${i.id}" ${where(i.rect.x, i.rect.y)} cannot be reached`);
       if (i.dialogue && !content.dialogues[i.dialogue]) problems.push(`${id}: interact "${i.id}" reads missing dialogue "${i.dialogue}"`);
+      if (i.goto && !content.maps[i.goto.map]?.spawns.some((s) => s.id === i.goto?.spawn)) problems.push(`${id}: interact "${i.id}" leads nowhere (${i.goto.map}, ${i.goto.spawn})`);
       for (const c of i.choices ?? []) if (!content.dialogues[c.id]) problems.push(`${id}: interact "${i.id}" has missing dialogue "${c.id}"`);
     }
     for (const x of def.exits ?? []) {

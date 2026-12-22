@@ -409,6 +409,8 @@ export type TrackId = keyof typeof TRACKS;
 export const MAP_MUSIC: Readonly<Record<string, TrackId>> = {
   studio_office: 'studio',
   continue_town: 'town',
+  mabels_house: 'town',
+  pips_house: 'town',
   forest_edge: 'forest',
   forest_deep: 'forest',
   rootbound_library: 'library',

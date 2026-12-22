@@ -3,7 +3,8 @@ import { Grid, tiles, scatter } from './build';
 
 /**
  * Continue Town: the hub. 30 x 22 tiles.
- * A dry fountain plaza, roads in four directions, three buildings. The purple
+ * A dry fountain plaza, roads in four directions, three buildings. Two are
+ * homes with the door open (maps/town_houses.ts). The purple
  * one is not broken, it is unfinished. It becomes the Guild once the story
  * restores it.
  */
@@ -25,9 +26,9 @@ g.rect(11, 20, 18, 21, 'v');
 
 const placed: PropPlacement[] = [
   // Buildings
-  { prop: 'house', x: 64, y: 48 },
+  { prop: 'home', x: 64, y: 48 },
   { prop: 'voidHouse', x: 352, y: 48, swap: { flag: 'dead.stag', prop: 'house' } },
-  { prop: 'house', x: 64, y: 208 },
+  { prop: 'home', x: 64, y: 208 },
   // Centre
   { prop: 'fountain', x: 224, y: 144, swap: { flag: 'q.fountain.done', prop: 'fountainFlow' } },
   { prop: 'gate', x: 216, y: 16 },
@@ -112,14 +113,23 @@ export const CONTINUE_TOWN: MapDef = {
   spawns: [
     { id: 'arrival', x: 240, y: 296, facing: 'up' },
     { id: 'from_forest', x: 240, y: 70, facing: 'down' },
+    { id: 'from_mabels', x: 88, y: 272, facing: 'down' },
+    { id: 'from_pips', x: 88, y: 112, facing: 'down' },
   ],
-  exits: [{ id: 'north_gate', rect: { x: 226, y: 0, w: 28, h: 12 }, to: 'forest_edge', spawn: 'from_town' }],
+  exits: [
+    { id: 'north_gate', rect: { x: 226, y: 0, w: 28, h: 12 }, to: 'forest_edge', spawn: 'from_town' },
+    // Front doors: walk up into them. The matching `interacts` below let you tap or press A instead.
+    { id: 'mabels_door', rect: { x: 80, y: 252, w: 16, h: 8 }, push: 'up', to: 'mabels_house', spawn: 'door' },
+    { id: 'pips_door', rect: { x: 80, y: 92, w: 16, h: 8 }, push: 'up', to: 'pips_house', spawn: 'door' },
+  ],
   npcs: [
     { npc: 'mabel', x: 204, y: 188, facing: 'right' },
     { npc: 'pip', x: 300, y: 200, facing: 'left' },
     { npc: 'tobias', x: 204, y: 64, facing: 'right' },
   ],
   interacts: [
+    { id: 'mabels_door', rect: { x: 78, y: 234, w: 20, h: 28 }, goto: { map: 'mabels_house', spawn: 'door' } },
+    { id: 'pips_door', rect: { x: 78, y: 74, w: 20, h: 28 }, goto: { map: 'pips_house', spawn: 'door' } },
     { id: 'sign_town', rect: { x: 268, y: 262, w: 24, h: 22 }, dialogue: 'sign_town' },
     { id: 'sign_guild', rect: { x: 330, y: 106, w: 28, h: 22 }, dialogue: 'sign_guild' },
     {
