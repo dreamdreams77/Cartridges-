@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { placeButtons, unitFor, type Insets, type Placed } from '../src/input/touch';
+import { placeButtons, spotAbove, unitFor, type Insets, type Placed } from '../src/input/touch';
+import { Font } from '../src/render/font';
+import { MASTER } from '../src/art/legend';
+import { turnPhone } from '../src/art/turn';
+import { parsePixels } from '../src/render/pixels';
+import { TURN_LINES, turnSizes } from '../src/ui/turn';
 
 /** The picture is 16:9, fitted to the window and centred, like Screen does. */
 function canvasFor(w: number, h: number) {
@@ -99,5 +104,57 @@ describe('touch button layout', () => {
         expect(hit, `${name} ${p.cls}`).toBe(false);
       }
     }
+  });
+});
+
+describe('"turn your phone" message', () => {
+  const font = new Font();
+  const size = turnSizes(font);
+  const spot = (w: number, h: number, safe: Insets) => {
+    const c = canvasFor(w, h);
+    const placed = placeButtons(w, h, safe, c);
+    return { c, placed, at: spotAbove(w, h, safe, c, placed, size) };
+  };
+  /** The page is shorter in a browser, whose own bars take a share of the screen. */
+  const IN_BROWSER: Array<[string, number, number]> = [['iPhone SE in Safari', 375, 553], ['iPhone 14 in Safari', 390, 664], ['Pixel 7 in Chrome', 412, 839]];
+
+  for (const [name, w, h] of [...PHONES, ...IN_BROWSER]) {
+    it(`${name}: shows upright, clear of the picture, the buttons and the edges, and never sideways`, () => {
+      const { c, placed, at } = spot(w, h, NONE);
+      expect(at).not.toBeNull();
+      if (!at) return;
+      const box: Placed = { cls: 'turn', x: at.x, y: at.y, w: size.w, h: at.h };
+      expect(box.x).toBeGreaterThanOrEqual(4);
+      expect(box.x + box.w).toBeLessThanOrEqual(w - 4);
+      expect(box.y).toBeGreaterThanOrEqual(8);
+      expect(box.y + box.h).toBeLessThanOrEqual(c.y);
+      for (const p of placed) expect(overlaps(box, p), p.cls).toBe(false);
+      expect(spot(h, w, NONE).at).toBeNull();
+    });
+  }
+
+  it('drops the picture of the phone, not the words, when space is tight', () => {
+    expect(spot(412, 915, NONE).at?.compact).toBe(false);
+    expect(spot(375, 553, NONE).at?.compact).toBe(true);
+  });
+
+  it('keeps out from under a notch, and shows nothing rather than cover the game', () => {
+    for (const [, w, h] of [...PHONES, ...IN_BROWSER]) {
+      const { c, at } = spot(w, h, NOTCHED(true));
+      if (at) expect(at.y).toBeGreaterThanOrEqual(47);
+      if (at) expect(at.y + at.h).toBeLessThanOrEqual(c.y);
+    }
+    expect(spot(375, 420, NONE).at).toBeNull();
+  });
+
+  it('stays away on tablets, where the picture is already a good size', () => {
+    for (const [w, h] of [[768, 1024], [820, 1180], [1024, 1366]] as const) expect(spot(w, h, NONE).at).toBeNull();
+  });
+
+  it('is drawn only with letters and colours the game has', () => {
+    for (const l of TURN_LINES) for (const ch of l.text) expect(font.has(ch), ch).toBe(true);
+    const icon = parsePixels(turnPhone(), MASTER, 'turnPhone');
+    expect([icon.w, icon.h]).toEqual([47, 17]);
+    expect(icon.w * 2).toBeLessThanOrEqual(size.w);
   });
 });

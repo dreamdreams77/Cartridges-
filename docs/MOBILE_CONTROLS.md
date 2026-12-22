@@ -159,7 +159,7 @@ Layout audit (`tools/scripts/touch-audit.mjs`), share of the picture covered by 
 
 * **Not tried on a physical device.** Real thumb size, real latency, and palm rejection are all unknown. See the checklist below.
 * **Tap-to-walk goes in a straight line.** There is no pathfinding. If a wall or tree is in the way, the hero walks until it stops getting closer (about half a second) and gives up. Dragging always works.
-* **Portrait still has a small picture.** The game is 16:9, so on a tall phone it is about a quarter of the screen high. The buttons now stay off the picture, but landscape is still the better way to play.
+* **Portrait still has a small picture.** The game is 16:9, so on a tall phone it is about a quarter of the screen high. The buttons now stay off the picture, but landscape is still the better way to play, so a message above the picture suggests turning the phone. It never blocks the game, fades after half a minute, and is not shown on tablets. Very small screens get the words without the little drawing of a phone.
 * **A tap cannot pick between two enemies standing on top of each other.** It takes the nearest to the finger.
 * **The `=` button overlaps the corner of the pause panel on small landscape phones** (it covers nothing readable).
 * **Replays recorded before this change** still replay exactly; frames with assist add a sixth number that old replays do not have.
