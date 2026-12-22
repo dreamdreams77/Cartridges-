@@ -5,6 +5,7 @@ import { MAX_LEVEL, XP_FOR_LEVEL, type Party } from '../combat/party';
 import type { Assets } from '../render/assets';
 import type { Drawable, Gfx } from '../render/gfx';
 import type { Toast } from '../world/world';
+import { BUTTONS, type Device } from './device';
 
 const INK = '#15101f';
 
@@ -34,12 +35,15 @@ export interface HudState {
   idle: (hero: 'rook' | 'morrow') => Drawable;
   toasts: Toast[];
   tick: number;
-  /** Show the touch-friendly hints. */
+  /** The on-screen buttons are up, so keep clear of them. */
   touch?: boolean;
+  /** What the player is holding, for the button letters. */
+  device?: Device;
 }
 
 export function drawHud(g: Gfx, assets: Assets, s: HudState): void {
   const { party, combat, tick } = s;
+  const buttons = BUTTONS[s.device ?? 'keys'];
   const hero = party.active;
   const def = HEROES[hero];
   const st = party.stats(hero);
@@ -73,7 +77,7 @@ export function drawHud(g: Gfx, assets: Assets, s: HudState): void {
     portrait(g, s.idle(other), ox, oy, true);
     const ofrac = party.hp(other) / party.stats(other).maxHp;
     bar(g, ox + 20, oy + 6, 24, 3, ofrac, '#a8303e', '#3a2d52');
-    g.text(party.hp(other) <= 0 ? 'Down' : s.touch ? '< >' : 'Q/R', ox + 20, oy + 10, '#8a78a8');
+    g.text(party.hp(other) <= 0 ? 'Down' : buttons.swap, ox + 20, oy + 10, '#8a78a8');
   }
 
   // ------------------------------------------------------------- team meter
@@ -87,7 +91,7 @@ export function drawHud(g: Gfx, assets: Assets, s: HudState): void {
   bar(g, mbx, my, px + 99 - mbx, 4, mf, pulse ? '#fff0a8' : '#ffd45c', '#3a2d52', '#fff0a8');
 
   // ------------------------------------------------------------- chip slots
-  drawChips(g, assets, party, combat, tick, Boolean(s.touch));
+  drawChips(g, assets, party, combat, tick, Boolean(s.touch), buttons.chip);
 
   // ------------------------------------------------------------- boss bar
   const boss = combat.enemies.find((e) => e.def.boss && !e.dead);
@@ -97,9 +101,9 @@ export function drawHud(g: Gfx, assets: Assets, s: HudState): void {
   drawToasts(g, s.toasts);
 }
 
-function drawChips(g: Gfx, assets: Assets, party: Party, combat: Combat, tick: number, touch: boolean): void {
+function drawChips(g: Gfx, assets: Assets, party: Party, combat: Combat, tick: number, touch: boolean, chipButton: string): void {
   const slots = ['world', 'combat', 'utility'] as const;
-  const hints = ['', 'E', ''];
+  const hints = ['', chipButton, ''];
   // On a phone the swap and menu buttons sit over the top-right corner, so the chips move beside the hero panel.
   const x0 = touch ? 116 : SCREEN_W - 5 - 3 * 17;
   slots.forEach((slot, i) => {

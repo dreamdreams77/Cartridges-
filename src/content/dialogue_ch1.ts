@@ -1,5 +1,5 @@
 import type { DialogueDef } from '../world/types';
-import { dedicationLines } from './gift';
+import { tvLines } from './gift';
 import { buildLines } from '../dev/build';
 
 /**
@@ -18,7 +18,11 @@ const list: DialogueDef[] = [
       { speaker: 'Morrow', text: 'I think I was cut. A character they planned, drew, and then deleted, right around when the ending went missing.' },
       { speaker: 'Morrow', text: 'So you are looking for the ending, and I am looking for the reason I was never finished. Same direction, I would say.' },
       { speaker: 'Morrow', text: 'Mind if I come along? I fight better than I introduce myself.' },
-      { text: 'Morrow joins you. Press Q or R to swap between you. Rook hits things up close. Morrow shoots them from far away.' },
+      {
+        text: 'Morrow joins you. Press Q or R to swap between you. Rook hits things up close. Morrow shoots them from far away.',
+        touch: 'Morrow joins you. Press < or > to swap between you. Rook hits things up close. Morrow shoots them from far away.',
+        pad: 'Morrow joins you. Press LB or RB to swap between you. Rook hits things up close. Morrow shoots them from far away.',
+      },
     ],
     onEnd: { setFlag: ['morrow.joined'], unlock: ['morrow'] },
   },
@@ -204,23 +208,43 @@ const list: DialogueDef[] = [
     id: 'manual_1',
     lines: [
       { text: 'THE LOST MANUAL, PAGE 1: MOVING AND STRIKING.' },
-      { text: 'Walk with the arrow keys or WASD. Strike with J. Z or Enter talks and reads. Hold J as Morrow to keep firing.' },
-      { text: 'Dodge with K or Shift. You cannot be hurt for a moment, so dodge through attacks, not away from them.' },
+      {
+        text: 'Walk with the arrow keys or WASD. Strike with J. Z or Enter talks and reads. Hold J as Morrow to keep firing.',
+        touch: 'Drag to walk. Tap people and things to go to them. A talks, reads and strikes. Hold A as Morrow to keep firing.',
+        pad: 'Walk with the left stick. A talks, reads and strikes. Hold A as Morrow to keep firing.',
+      },
+      {
+        text: 'Dodge with K or Shift. You cannot be hurt for a moment, so dodge through attacks, not away from them.',
+        touch: 'Dodge with B. You cannot be hurt for a moment, so dodge through attacks, not away from them.',
+        pad: 'Dodge with B. You cannot be hurt for a moment, so dodge through attacks, not away from them.',
+      },
     ],
   },
   {
     id: 'manual_2',
     lines: [
       { text: 'THE LOST MANUAL, PAGE 2: GUARDING AND THE TEAM METER.' },
-      { text: 'Hold L to guard. Raise it just before a hit lands and you parry: no damage, the attacker is stunned, and the Team Meter fills.' },
-      { text: 'When the meter is full, press I for a team special. Rook burns everything nearby. Morrow calls down stars.' },
+      {
+        text: 'Hold L to guard. Raise it just before a hit lands and you parry: no damage, the attacker is stunned, and the Team Meter fills.',
+        touch: 'Hold G to guard. Raise it just before a hit lands and you parry: no damage, the attacker is stunned, and the Team Meter fills.',
+        pad: 'Hold X to guard. Raise it just before a hit lands and you parry: no damage, the attacker is stunned, and the Team Meter fills.',
+      },
+      {
+        text: 'When the meter is full, press I for a team special. Rook burns everything nearby. Morrow calls down stars.',
+        touch: 'When the meter is full, press S for a team special. Rook burns everything nearby. Morrow calls down stars.',
+        pad: 'When the meter is full, pull a trigger for a team special. Rook burns everything nearby. Morrow calls down stars.',
+      },
     ],
   },
   {
     id: 'manual_3',
     lines: [
       { text: 'THE LOST MANUAL, PAGE 3: SWAPPING AND ELEMENTS.' },
-      { text: 'Press Q or R to swap heroes. Rook\'s third strike is ember and sets enemies burning. Morrow\'s bolts are spark and shock them.' },
+      {
+        text: 'Press Q or R to swap heroes. Rook\'s third strike is ember and sets enemies burning. Morrow\'s bolts are spark and shock them.',
+        touch: 'Press < or > to swap heroes. Rook\'s third strike is ember and sets enemies burning. Morrow\'s bolts are spark and shock them.',
+        pad: 'Press LB or RB to swap heroes. Rook\'s third strike is ember and sets enemies burning. Morrow\'s bolts are spark and shock them.',
+      },
       { text: 'A spark on something burning is an Overload. An ember on something shocked is a Short Circuit. Both hit harder.' },
     ],
   },
@@ -228,7 +252,11 @@ const list: DialogueDef[] = [
     id: 'manual_4',
     lines: [
       { text: 'THE LOST MANUAL, PAGE 4: GAME CHANGER CHIPS.' },
-      { text: 'Chips are small plug-ins for the world itself. World chips change what you can see. Combat chips change how you fight, and fire with E.' },
+      {
+        text: 'Chips are small plug-ins for the world itself. World chips change what you can see. Combat chips change how you fight, and fire with E.',
+        touch: 'Chips are small plug-ins for the world itself. World chips change what you can see. Combat chips change how you fight, and fire with C.',
+        pad: 'Chips are small plug-ins for the world itself. World chips change what you can see. Combat chips change how you fight, and fire with Y.',
+      },
       { text: 'Utility chips change what happens when things go wrong. Each kind has one slot, and finding a chip puts it on for you.' },
     ],
   },
@@ -293,7 +321,7 @@ const list: DialogueDef[] = [
       ...buildLines().map((text) => ({ text })),
     ],
   },
-  { id: 'dev_dedication', lines: dedicationLines().filter((l) => l !== '').map((text) => ({ text })) },
+  { id: 'dev_dedication', lines: tvLines().map((text) => ({ text })) },
   {
     id: 'dev_credits',
     lines: [{ text: 'The arcade cabinet has one game on it. It is this one. The attract mode is the credits.' }],

@@ -1,10 +1,13 @@
 import { SCREEN_H, SCREEN_W } from '../core/types';
 import type { Gfx } from '../render/gfx';
 import type { DialogueRunner } from '../world/dialogue';
+import { lineFor, revealFor, type Device } from './device';
 
 export const BOX = { x: 8, y: SCREEN_H - 58, w: SCREEN_W - 16, h: 50 } as const;
 const TEXT_X = BOX.x + 9;
-const TEXT_W = BOX.w - 18;
+export const TEXT_W = BOX.w - 18;
+/** Rows of text that fit in the box. */
+export const TEXT_ROWS = 3;
 
 /** The part of each wrapped line that has been typed so far. */
 export function revealLines(lines: readonly string[], shown: number): string[] {
@@ -17,7 +20,7 @@ export function revealLines(lines: readonly string[], shown: number): string[] {
 }
 
 /** Conversation box at the bottom of the screen: name plate, typed text, and a bobbing "more" arrow. */
-export function drawDialogueBox(g: Gfx, d: DialogueRunner, tick: number): void {
+export function drawDialogueBox(g: Gfx, d: DialogueRunner, tick: number, device: Device = 'keys'): void {
   const line = d.line;
   g.panel(BOX.x, BOX.y, BOX.w, BOX.h);
 
@@ -27,8 +30,8 @@ export function drawDialogueBox(g: Gfx, d: DialogueRunner, tick: number): void {
     g.text(line.speaker, BOX.x + 15, BOX.y - 7, '#ffd45c');
   }
 
-  const wrapped = g.font.wrap(line.text, TEXT_W);
-  const typed = revealLines(wrapped, Math.floor(d.visible.length));
+  const wrapped = g.font.wrap(lineFor(line, device), TEXT_W);
+  const typed = revealLines(wrapped, revealFor(line, device, d.visible.length));
   typed.forEach((t, i) => g.text(t, TEXT_X, BOX.y + 8 + i * g.font.lineHeight, '#f4eef8'));
 
   if (d.lineComplete) {

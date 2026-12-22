@@ -27,7 +27,8 @@ export const PHONES = {
 
 const UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36';
 
-export async function lab({ width, height, dpr = 2, dist = 'dist', outDir = join(root, 'shots') } = {}) {
+/** `touch: false` gives an ordinary desktop browser instead, for comparing the two. */
+export async function lab({ width, height, dpr = 2, dist = 'dist', touch = true, outDir = join(root, 'shots') } = {}) {
   await mkdir(outDir, { recursive: true });
   const base = join(root, dist);
   const server = createServer((req, res) => {
@@ -41,7 +42,7 @@ export async function lab({ width, height, dpr = 2, dist = 'dist', outDir = join
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   const url = `http://127.0.0.1:${server.address().port}/`;
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: dpr, hasTouch: true, isMobile: true, userAgent: UA });
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: dpr, ...(touch ? { hasTouch: true, isMobile: true, userAgent: UA } : {}) });
   const page = await ctx.newPage();
   const problems = [];
   page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));

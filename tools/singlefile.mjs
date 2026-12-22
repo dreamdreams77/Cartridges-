@@ -21,6 +21,8 @@ const embed = process.argv.includes('--embed');
 let html = readFileSync(join(dist, 'index.html'), 'utf8');
 // The icons and manifest are separate files, which a single page does not have.
 html = html.replace(/<link rel="(?:manifest|icon|apple-touch-icon)"[^>]*>\s*/g, '');
+// The link preview belongs to the hosted copy, not to a file someone was sent.
+html = html.replace(/<!-- The card people see[^>]*-->\s*/, '').replace(/<meta (?:property="og:|name="twitter:)[^>]*>\s*/g, '');
 
 const scripts = [];
 html = html.replace(/<script type="module" crossorigin src="\.\/([^"]+)"><\/script>\s*/g, (_, file) => {

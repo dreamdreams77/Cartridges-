@@ -18,6 +18,8 @@ Written from what was actually run, not what was planned.
 * **Audio has never been heard by the author of the code.** Each track is rendered offline and checked for silence and clipping (all land well under full scale), and the notation is tested, but melodies, mix and volume balance need a human ear. Use Options, Music and Sound effects, to adjust, or Mute.
 * **Only Chromium has been used.** Safari and Firefox are untested. Safari in particular is strict about audio and storage.
 * **Touch controls were checked only with an emulated touchscreen in desktop Chromium**, never on a physical phone or tablet. The touch suite injects real multi-finger touch events at phone sizes (189 checks pass), which tests the logic and layout. It cannot say how the controls feel, how thumbs reach, or how a real Android browser's gestures and palm rejection behave. See `docs/MOBILE_CONTROLS.md` for the checklist.
+* **The hints and button wording** were checked with an emulated touchscreen, a keyboard and a made-up gamepad in Chromium. Whether they are enough to teach a real first-time player is untested. The gamepad wording uses Xbox names (A, B, X, Y, LB, RB) whatever pad is connected.
+* **The link preview** has its tags and picture checked, but no messaging app has been seen showing it yet.
 * **Tap-to-walk is a straight line**, with no pathfinding. It gives up when a wall blocks it. Dragging always works.
 
 ## Small known roughness
@@ -26,4 +28,4 @@ Written from what was actually run, not what was planned.
 * After the chapter ends you keep playing in the Stag's Hollow. Nothing new happens there, but the town and its people react to the Stag being gone.
 
 ## Privacy
-The repository is public. The only personal text in the game is the placeholder dedication in `src/content/gift.ts`.
+The repository is public. The only personal text in the game is the short dedication (initials and nicknames) in `src/content/gift.ts`.

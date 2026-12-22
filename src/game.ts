@@ -14,6 +14,7 @@ import { MemoryKV, SaveStore } from './save/store';
 import { AudioEngine } from './audio/engine';
 import { loadSettings, saveSettings, type Settings } from './core/settings';
 import { emptyFrame, type InputFrame } from './input/actions';
+import type { Device } from './ui/device';
 import { Recorder, unpackFrame, type Recording } from './dev/replay';
 
 /**
@@ -31,8 +32,11 @@ export class Game {
   readonly pad: GamepadPoller;
   /** Set by the world scene so touch taps can find people and enemies. Null elsewhere. */
   touchWorld: TouchWorld | null = null;
-  /** True from a finger touch until a key or pad button is used. Drives touch hints and aim assist. */
-  usingTouch = false;
+  /**
+   * What the player is holding: whichever of keyboard, touch or gamepad was used last. Drives the
+   * wording of hints, and aim assist for touch. Before anything is used, it is a guess from the screen.
+   */
+  device: Device = 'keys';
   readonly saves: SaveStore;
   readonly settings: Settings;
   readonly audio: AudioEngine;
@@ -85,13 +89,14 @@ export class Game {
         const r = this.screen.canvas.getBoundingClientRect();
         return { x: r.x, y: r.y, w: r.width, h: r.height };
       },
-      onUse: () => this.setDevice(true),
+      onUse: () => this.setDevice('touch'),
     });
-    this.pad = new GamepadPoller(this.input, undefined, () => this.setDevice(false));
+    if (this.touch.visible) this.device = 'touch';
+    this.pad = new GamepadPoller(this.input, undefined, () => this.setDevice('pad'));
     this.debug = new URLSearchParams(location.search).has('debug');
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Backquote') this.debug = !this.debug;
-      this.setDevice(false);
+      this.setDevice('keys');
     });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
@@ -103,10 +108,10 @@ export class Game {
     });
   }
 
-  /** Which kind of device the player is using right now. Touch gets aim assist and touch hints. */
-  private setDevice(touch: boolean): void {
-    this.usingTouch = touch;
-    this.input.setAssist(touch && this.settings.aimAssist);
+  /** The player just used this device. Touch gets aim assist. */
+  private setDevice(device: Device): void {
+    this.device = device;
+    this.input.setAssist(device === 'touch' && this.settings.aimAssist);
   }
 
   /** A quick tap while a menu, title or ending is up. */
@@ -120,7 +125,7 @@ export class Game {
   applySettings(): void {
     saveSettings(this.kv, this.settings);
     this.audio.applyVolumes();
-    this.input.setAssist(this.usingTouch && this.settings.aimAssist);
+    this.input.setAssist(this.device === 'touch' && this.settings.aimAssist);
     this.crt.enable(this.settings.display === 'crt');
   }
 

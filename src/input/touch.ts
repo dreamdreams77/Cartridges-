@@ -53,7 +53,7 @@ interface ButtonSpec {
  * the world decides which one it means (talking wins if someone is in reach and no enemy is close).
  * B does the same for `cancel` and `dodge`. Tapping what you want to talk to sends `confirm` alone.
  */
-const BUTTONS: ButtonSpec[] = [
+export const BUTTONS: readonly ButtonSpec[] = [
   { label: 'A', title: 'Action', actions: ['confirm', 'attack'], cls: 'tc-a', layouts: ['full', 'basic'] },
   { label: 'B', title: 'Dodge', actions: ['cancel', 'dodge'], cls: 'tc-b', layouts: ['full', 'basic'] },
   { label: 'G', title: 'Guard', actions: ['guard'], cls: 'tc-g', layouts: ['full'] },

@@ -31,10 +31,10 @@ keyboard / touch / gamepad
 | `src/save` | versioned slots, migration, backup, export/import | storage adapter only |
 | `src/render` | screen scaler, Gfx, font, pixel image handling | yes |
 | `src/art` | authored pixel data: palette, sprites, tiles, font glyphs | no (data) |
-| `src/ui` | dialogue box, HUD | yes |
+| `src/ui` | dialogue box, HUD, first-play hints, button wording for each device | yes |
 | `src/scenes` | boot, title, world, pause menu, ending: glue between input, simulation and rendering | yes |
 | `tests` | unit tests, run in Node | n/a |
-| `tools` | screenshot tours, map checker, art previews, icon generator | n/a |
+| `tools` | screenshot tours, map checker, art previews, icon and link preview generators | n/a |
 
 ## Data first
 

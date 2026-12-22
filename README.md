@@ -56,6 +56,8 @@ npm run build && node tools/shot.mjs
 
 **Gamepad** (standard layout: Xbox, PlayStation, Switch pads): left stick or d-pad to move, A confirms and attacks, B cancels and dodges, X guards, Y uses the chip, bumpers swap heroes, either trigger is the special, Start opens the menu. The mapping is a pure function (`src/input/gamepad.ts`) with unit tests. It has not been tried on a physical pad; see the known issues.
 
+**Hints.** A new player is shown how to walk, how to look at things and how to fight, each only until they have done it. Hints, the in-game manual, the menus and the ending all name the buttons of whatever was used last: keyboard, touch or gamepad.
+
 Keyboard bindings live in a table (`src/input/bindings.ts`). A remapping screen is not built yet.
 
 ## Status
@@ -76,7 +78,7 @@ Keyboard bindings live in a table (`src/input/bindings.ts`). A remapping screen 
 * **Automated tests** (run `npm test` for the current count): simulation, combat, party, saves, quest and story flow, key door and thorn gate, the ending, music notation, settings, gamepad mapping, a balance check that fights the Stag with a simple bot, a determinism check, and a button-masher soak test on every map. They run headless under Node.
 * **A map checker** (`npm run check:maps`) walks every map the way a player could and reports anything buried in a wall or unreachable.
 * **CI** (`.github/workflows/ci.yml`) runs typecheck, tests, the map check and both builds on every push and pull request.
-* **Real browser runs** in headless Chromium: `tools/scripts/chapter1-tour.mjs` plays real combat through the real build and screenshots it; `offline-check.mjs` proves the game reloads with the network cut; `menu-tour.mjs` renders every music track offline and reports its loudness. All finish with zero console errors.
+* **Real browser runs** in headless Chromium: `tools/scripts/chapter1-tour.mjs` plays real combat through the real build and screenshots it; `offline-check.mjs` proves the game reloads with the network cut; `menu-tour.mjs` renders every music track offline and reports its loudness; `hints-check.mjs` checks that every hint names the right button and covers none of them. All finish with zero console errors.
 
 ### What is not built
 See [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md). In short: the other regions and four of the six heroes, key remapping, and any human playtest or tuning by ear and by feel.
@@ -107,7 +109,9 @@ More: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). There is also a build log 
 
 ## Make it yours
 
-The dedication, optional "For" and "From" lines and the credits are all in **`src/content/gift.ts`**. Edit the text and rebuild. It ships with a neutral placeholder; no names or personal details are in the game.
+The dedication, optional "For" and "From" lines and the credits are all in **`src/content/gift.ts`**. Edit the text and rebuild. The dedication shows after the chapter and on the TV in the Developer's Room; any part left empty is not shown.
+
+The picture people see when a link is shared is `public/preview.png`, made from the game's own art by `npx tsx tools/scripts/make-preview.ts`. Its address is written out in full in `index.html` (the `og:` lines), so change it there if you host the game somewhere else.
 
 ## Play it offline
 

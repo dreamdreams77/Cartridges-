@@ -475,7 +475,7 @@ async function suite(vp) {
     const pre = await page.evaluate(() => {
       const g = window.__game;
       const w = g.scenes.top.world;
-      return { assist: g.input.assist, using: g.usingTouch, setting: g.settings.aimAssist, hostile: w.hostileWithin(72), enemies: w.combat.enemies.length, mode: w.state, target: w.currentTarget() };
+      return { assist: g.input.assist, using: g.device === 'touch', setting: g.settings.aimAssist, hostile: w.hostileWithin(72), enemies: w.combat.enemies.length, mode: w.state, target: w.currentTarget() };
     });
     await F.tap(1, mid(R.Action).x, mid(R.Action).y, 50);
     await L.wait(150);
@@ -653,7 +653,7 @@ async function suite(vp) {
     await page.keyboard.up('ArrowRight');
     const b = await S();
     T('keyboard steering still works', b.x > a.x + 5, `dx=${(b.x - a.x).toFixed(1)}`);
-    const assist = await page.evaluate(() => window.__game.usingTouch);
+    const assist = await page.evaluate(() => window.__game.device === 'touch');
     T('using the keyboard switches touch-only aids off', assist === false, String(assist));
   }
 

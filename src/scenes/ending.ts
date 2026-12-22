@@ -6,9 +6,10 @@ import { GIFT, dedicationLines } from '../content/gift';
 import { toDrawable, type Drawable, type Gfx } from '../render/gfx';
 import { parsePixels } from '../render/pixels';
 import type { Game } from '../game';
+import { BUTTONS, pressTo } from '../ui/device';
 import type { Scene } from './scene';
 
-interface Card {
+export interface Card {
   big?: string;
   sub?: string;
   lines?: string[];
@@ -20,8 +21,17 @@ const HOLD = 230;
 
 const star = (i: number, k: number): number => ((Math.imul(i + 1, 2654435761) >>> (k * 5)) & 1023) / 1023;
 
+/** The cards before the credits. With no dedication there is no card for one, not a blank screen. */
+export function endingCards(dedication: readonly string[] = dedicationLines()): Card[] {
+  return [
+    { big: 'CHAPTER ONE', sub: 'THE GREEN MEMORY', lines: ['Complete'], color: '#ffd45c' },
+    ...(dedication.length > 0 ? [{ lines: [...dedication], color: '#f4eef8' }] : []),
+    { lines: ['Somewhere past the Clockwork,', 'the rest of the story is waiting.', '', 'To be continued...', '', GIFT.nextChapter], color: '#cfc4de' },
+  ];
+}
+
 /**
- * The end of the chapter: a title card, the dedication, a promise of more,
+ * The end of the chapter: a title card, the dedication if there is one, a promise of more,
  * then the credits. Any press of confirm moves things along. It sits on top
  * of the world and hands control back when it is done, so you can keep playing.
  */
@@ -33,15 +43,9 @@ export class EndingScene implements Scene {
   private phase: 'in' | 'cards' | 'credits' | 'thanks' = 'in';
   private scroll = 0;
   private cart: Drawable | null = null;
-  private readonly cards: Card[];
+  private readonly cards = endingCards();
 
-  constructor(private readonly opts: { replay?: boolean } = {}) {
-    this.cards = [
-      { big: 'CHAPTER ONE', sub: 'THE GREEN MEMORY', lines: ['Complete'], color: '#ffd45c' },
-      { lines: dedicationLines(), color: '#f4eef8' },
-      { lines: ['Somewhere past the Clockwork,', 'the rest of the story is waiting.', '', 'To be continued...', '', GIFT.nextChapter], color: '#cfc4de' },
-    ];
-  }
+  constructor(private readonly opts: { replay?: boolean } = {}) {}
 
   enter(game: Game): void {
     this.cart = toDrawable(parsePixels(cartridge(), MASTER, 'cartridge'));
@@ -107,7 +111,7 @@ export class EndingScene implements Scene {
     }
   }
 
-  render(_game: Game, g: Gfx): void {
+  render(game: Game, g: Gfx): void {
     const bg = this.phase === 'in' ? Math.min(1, this.t / 60) : 1;
     g.overlayRect(0, 0, SCREEN_W, SCREEN_H, '#0c0814', bg);
     if (this.phase === 'in') return;
@@ -118,7 +122,7 @@ export class EndingScene implements Scene {
       if (!card) return;
       const a = this.cardT < FADE ? this.cardT / FADE : this.cardT > FADE + HOLD ? Math.max(0, 1 - (this.cardT - FADE - HOLD) / FADE) : 1;
       this.drawCard(g, card, a);
-      if (this.cardT > 70 && (this.t >> 5) % 2 === 0) g.textCentered('Z', SCREEN_W / 2, SCREEN_H - 14, '#58467a');
+      if (this.cardT > 70 && (this.t >> 5) % 2 === 0) g.textCentered(BUTTONS[game.device].confirm, SCREEN_W / 2, SCREEN_H - 14, '#58467a');
     } else if (this.phase === 'credits') {
       const lines = this.creditLines;
       lines.forEach((l, i) => {
@@ -131,7 +135,7 @@ export class EndingScene implements Scene {
       if (this.cart) g.blit(this.cart, SCREEN_W / 2 - 16, 40 + Math.round(Math.sin(this.t / 24) * 2));
       g.textScaledCentered('THANK YOU', SCREEN_W / 2, 84, 2, '#ffd45c');
       g.textCentered('for playing.', SCREEN_W / 2, 106, '#cfc4de');
-      g.textCentered(this.opts.replay ? 'Press Z to go back' : 'Press Z to keep exploring', SCREEN_W / 2, SCREEN_H - 24, (this.t >> 5) % 2 === 0 ? '#f4eef8' : '#8a78a8');
+      g.textCentered(pressTo(game.device, this.opts.replay ? 'go back' : 'keep exploring'), SCREEN_W / 2, SCREEN_H - 24, (this.t >> 5) % 2 === 0 ? '#f4eef8' : '#8a78a8');
     }
   }
 

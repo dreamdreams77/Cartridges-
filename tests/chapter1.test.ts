@@ -234,7 +234,7 @@ describe('Chapter 1 story flow', () => {
     for (let i = 0; i < 120 && w.mapDef.id !== 'developers_room'; i++) w.update(idle);
     expect(w.mapDef.id).toBe('developers_room');
     for (let i = 0; i < 120 && w.state !== 'play'; i++) w.update(idle);
-    // the dedication on the TV reads from the editable gift file
+    // the TV shows the dedication from the editable gift file, or is just a TV if there is none
     expect(useAt(w, 160, 102, 'up')).toBe('dev_dedication');
     // and the way out leads back to the library
     w.player.x = 160;

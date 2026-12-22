@@ -151,7 +151,7 @@ New unit tests: `tests/touchmodel.test.ts` (31: tap versus drag, dead zone, drif
 | Keyboard | arrow keys still steer; using the keyboard switches the touch aids off |
 | Title | tapping empty space does nothing; tapping NEW GAME starts |
 
-**Existing browser scripts re-run on the final build** across the four default viewports (desktop, phone landscape, phone portrait, tablet): menu tour, options check, world tour, ending tour, Chapter 1 tour (with live combat), dialogue check, CRT check, Developer's Room and desk, and the offline check. All finished with "OK: no console errors, canvas rendering". One note on method: `npm run ci` finishes with the single-file build in `dist/`, which has no service worker, so the offline check has to be run after a normal `npm run build`. It passes then.
+**Existing browser scripts re-run** (desktop, phone landscape, phone portrait, tablet; they ran just before a last small edit to one menu hint, and the ending, offline, Developer's Room and desk scripts only do their work at the desktop size): menu tour, options check, world tour, ending tour, Chapter 1 tour (with live combat), dialogue check, CRT check, Developer's Room and desk, and the offline check. All finished with "OK: no console errors, canvas rendering". One note on method: `npm run ci` finishes with the single-file build in `dist/`, which has no service worker, so the offline check has to be run after a normal `npm run build`. It passes then.
 
 Layout audit (`tools/scripts/touch-audit.mjs`), share of the picture covered by buttons in landscape: Pixel 7 5.1%, Galaxy S8 7.3%, iPhone 14 5.0%, iPhone SE 10.0% (before: up to 11.6%, and a 40 px top row). In portrait the buttons cover none of the picture.
 
