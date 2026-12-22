@@ -1,6 +1,6 @@
 import { SCREEN_H, SCREEN_W } from '../core/types';
 import { WORLD_CONTENT } from '../content';
-import { cartridge } from '../art/title';
+import { cartridge, drawNight } from '../art/title';
 import { MASTER } from '../art/legend';
 import { isPressed, type InputFrame } from '../input/actions';
 import { toDrawable, type Drawable, type Gfx } from '../render/gfx';
@@ -13,8 +13,6 @@ import { WorldScene } from './world';
 type Mode = 'menu' | 'confirmNew';
 
 const SLOT = 0;
-
-const star = (i: number, k: number): number => ((Math.imul(i + 1, 2654435761) >>> (k * 5)) & 1023) / 1023;
 
 export class TitleScene implements Scene {
   private t = 0;
@@ -94,43 +92,10 @@ export class TitleScene implements Scene {
     game.scenes.replace(new WorldScene());
   }
 
-  /** Continue Town at night: dark roofs and a few lit windows, as if seen from the forest. */
-  private drawSkyline(g: Gfx, t: number): void {
-    let x = -4;
-    let i = 0;
-    while (x < SCREEN_W) {
-      const w = 14 + Math.floor(star(i, 2) * 14);
-      const h = 14 + Math.floor(star(i, 3) * 22);
-      const top = SCREEN_H - h;
-      g.rect(x, top + 5, w, h, '#15101f');
-      // Pitched roof
-      for (let r = 0; r < 5; r++) g.rect(x + r, top + 5 - r, w - r * 2, 1, '#15101f');
-      // Windows, some of them flickering
-      for (let wx = x + 3; wx < x + w - 3; wx += 5) {
-        for (let wy = top + 10; wy < SCREEN_H - 4; wy += 7) {
-          const lit = star(i * 31 + wx + wy, 4) > 0.45 && !((t + wx * 7 + wy) % 190 < 4);
-          if (lit) g.rect(wx, wy, 2, 3, '#ffd45c');
-        }
-      }
-      x += w + 1 + Math.floor(star(i, 4) * 3);
-      i++;
-    }
-  }
-
   render(_game: Game, g: Gfx): void {
     const t = this.t;
     g.clear('#15101f');
-    // Night sky in soft bands, lighter toward the horizon, then twinkling stars.
-    const bands = ['#1b1430', '#241a35', '#2a2145', '#3a2d52', '#58467a'];
-    for (let i = 0; i < bands.length; i++) g.rect(0, Math.round(SCREEN_H * (0.5 + i * 0.1)), SCREEN_W, SCREEN_H, bands[i] as string);
-    for (let i = 0; i < 70; i++) {
-      const x = Math.floor(star(i, 0) * SCREEN_W);
-      const y = Math.floor(star(i, 1) * SCREEN_H * 0.8);
-      const tw = (t + i * 13) % 120 < 6;
-      g.rect(x, y, 1, 1, tw ? '#f4eef8' : i % 4 === 0 ? '#ffd45c' : '#58467a');
-    }
-
-    this.drawSkyline(g, t);
+    drawNight((x, y, w, h, c) => g.rect(x, y, w, h, c), SCREEN_W, SCREEN_H, t);
 
     // The cartridge, floating.
     const bob = Math.round(Math.sin(t / 26) * 2);

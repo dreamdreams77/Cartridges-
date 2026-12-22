@@ -6,6 +6,7 @@ import { GIFT, dedicationLines } from '../content/gift';
 import { toDrawable, type Drawable, type Gfx } from '../render/gfx';
 import { parsePixels } from '../render/pixels';
 import type { Game } from '../game';
+import { BUTTONS, pressTo } from '../ui/device';
 import type { Scene } from './scene';
 
 interface Card {
@@ -107,7 +108,7 @@ export class EndingScene implements Scene {
     }
   }
 
-  render(_game: Game, g: Gfx): void {
+  render(game: Game, g: Gfx): void {
     const bg = this.phase === 'in' ? Math.min(1, this.t / 60) : 1;
     g.overlayRect(0, 0, SCREEN_W, SCREEN_H, '#0c0814', bg);
     if (this.phase === 'in') return;
@@ -118,7 +119,7 @@ export class EndingScene implements Scene {
       if (!card) return;
       const a = this.cardT < FADE ? this.cardT / FADE : this.cardT > FADE + HOLD ? Math.max(0, 1 - (this.cardT - FADE - HOLD) / FADE) : 1;
       this.drawCard(g, card, a);
-      if (this.cardT > 70 && (this.t >> 5) % 2 === 0) g.textCentered('Z', SCREEN_W / 2, SCREEN_H - 14, '#58467a');
+      if (this.cardT > 70 && (this.t >> 5) % 2 === 0) g.textCentered(BUTTONS[game.device].confirm, SCREEN_W / 2, SCREEN_H - 14, '#58467a');
     } else if (this.phase === 'credits') {
       const lines = this.creditLines;
       lines.forEach((l, i) => {
@@ -131,7 +132,7 @@ export class EndingScene implements Scene {
       if (this.cart) g.blit(this.cart, SCREEN_W / 2 - 16, 40 + Math.round(Math.sin(this.t / 24) * 2));
       g.textScaledCentered('THANK YOU', SCREEN_W / 2, 84, 2, '#ffd45c');
       g.textCentered('for playing.', SCREEN_W / 2, 106, '#cfc4de');
-      g.textCentered(this.opts.replay ? 'Press Z to go back' : 'Press Z to keep exploring', SCREEN_W / 2, SCREEN_H - 24, (this.t >> 5) % 2 === 0 ? '#f4eef8' : '#8a78a8');
+      g.textCentered(pressTo(game.device, this.opts.replay ? 'go back' : 'keep exploring'), SCREEN_W / 2, SCREEN_H - 24, (this.t >> 5) % 2 === 0 ? '#f4eef8' : '#8a78a8');
     }
   }
 

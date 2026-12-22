@@ -12,6 +12,7 @@ import { Darkness } from '../render/darkness';
 import type { Drawable, Gfx } from '../render/gfx';
 import { drawBanner, drawDialogueBox, drawPrompt } from '../ui/dialogue_box';
 import { drawCallout, drawHud } from '../ui/hud';
+import { Hints, drawHint, hintLines } from '../ui/hints';
 import { World, walkFrame, npcBody, type Npc, type PlacedProp } from '../world/world';
 import type { Goal, TouchContext, TouchWorld } from '../input/touchmodel';
 import type { Rect } from '../core/types';
@@ -26,6 +27,8 @@ import { TEXT_SPEED } from '../core/settings';
 const TAP_SLACK = 7;
 /** How far away a ranged hero will shoot a tapped enemy from. Melee heroes walk until the swing itself would connect. */
 const RANGED_GO = 96;
+/** How close a creature must be before a new player is shown how to fight. */
+const HINT_ENEMY_PX = 110;
 
 const inflate = (r: Rect, by: number): Rect => ({ x: r.x - by, y: r.y - by, w: r.w + by * 2, h: r.h + by * 2 });
 const inside = (r: Rect, x: number, y: number): boolean => x >= r.x && y >= r.y && x <= r.x + r.w && y <= r.y + r.h;
@@ -59,6 +62,7 @@ export class WorldScene implements Scene, TouchWorld {
   private saveWarning = 0;
   private callout: Callout | null = null;
   private touchLayout = '';
+  private readonly hints = new Hints();
   /** Recent positions, for the dodge afterimage. Presentation only. */
   private trail: Array<{ x: number; y: number; facing: string }> = [];
 
@@ -86,6 +90,7 @@ export class WorldScene implements Scene, TouchWorld {
       else if (d.id === 'morrow_first') game.audio.sfx('join');
       else if (d.id === 'fountain_turnin') game.audio.sfx('fountain');
     });
+    this.world.events.on('dialogueStart', () => this.hints.onTalk());
     this.world.combat.events.on('event', (e) => this.onCombat(e));
     this.world.events.on('event', (e) => {
       this.onWorldEvent(e.id);
@@ -238,6 +243,7 @@ export class WorldScene implements Scene, TouchWorld {
 
   private onCombat(e: CombatEvent): void {
     this.sound(e);
+    if (e.type === 'hitEnemy') this.hints.onStrike();
     const say = (text: string, sub: string | undefined, color: string, total = 110): void => {
       this.callout = { text, sub, color, t: 0, total };
     };
@@ -300,12 +306,29 @@ export class WorldScene implements Scene, TouchWorld {
       this.touchLayout = layout;
       game.touch.setLayout(layout);
     }
+    this.updateHints();
     const f = this.world.combat.fight;
     const p = this.world.player;
     if (f.state === 'dodge') {
       this.trail.push({ x: p.x, y: p.y, facing: p.facing });
       if (this.trail.length > 4) this.trail.shift();
     } else if (this.trail.length) this.trail.shift();
+  }
+
+  /** Only looks at the world. Replays and demos have no player to teach. */
+  private updateHints(): void {
+    if (this.ephemeral) return;
+    const w = this.world;
+    const boss = w.combat.enemies.some((e) => e.def.boss && !e.dead);
+    this.hints.update({
+      playing: w.state === 'play',
+      opening: w.mapDef.look === 'finder' && !w.flags.has('entered_cartridge'),
+      beginner: w.party.level <= 2,
+      enemyNear: !boss && !w.mapDef.safe && w.hostileWithin(HINT_ENEMY_PX),
+      x: w.player.x,
+      y: w.player.y,
+      screenY: w.player.y - w.camera.y,
+    });
   }
 
   private bake(): void {
@@ -329,6 +352,7 @@ export class WorldScene implements Scene, TouchWorld {
     if (!this.ground || this.groundMap !== w.mapDef.id) this.bake();
     const tick = w.tick;
     const c = w.combat;
+    const device = this.game?.device ?? 'keys';
 
     g.clear('#15101f');
     const sh = this.game?.settings.calm ? 0 : c.shake;
@@ -371,10 +395,19 @@ export class WorldScene implements Scene, TouchWorld {
         toasts: w.toasts,
         tick,
         touch: this.game?.touch.visible ?? false,
+        device,
       });
     }
+    const hint = w.state === 'play' ? this.hints.current : null;
+    if (hint) {
+      const touch = this.game?.touch.visible ?? false;
+      const joystick = touch && this.game?.settings.touchSteer === 'stick';
+      // In portrait the buttons are below the picture, so there is nothing to keep clear of.
+      const overButtons = touch && window.innerWidth > window.innerHeight;
+      drawHint(g, hintLines(hint, device, joystick), { overButtons, atTop: this.hints.atTop || joystick, hud: w.mapDef.look !== 'finder', alpha: this.hints.alpha });
+    }
     if (this.callout) drawCallout(g, this.callout.text, this.callout.sub, this.callout.t, this.callout.total, this.callout.color);
-    if (w.state === 'dialogue' && w.dialogue) drawDialogueBox(g, w.dialogue, tick);
+    if (w.state === 'dialogue' && w.dialogue) drawDialogueBox(g, w.dialogue, tick, device);
     if (w.banner > 0 && w.state !== 'dialogue') drawBanner(g, w.mapDef.name, w.banner);
     if (this.saveWarning > 0) g.text('Could not save. Check storage.', 6, SCREEN_H - 12, '#e8a83a');
     // A flash when the hero is hurt, so it cannot be missed

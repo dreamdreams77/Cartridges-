@@ -186,7 +186,12 @@ export interface NpcDef {
 
 export interface DialogueLine {
   speaker?: string;
+  /** What is said. When it names a key, this is the keyboard wording. */
   text: string;
+  /** The same line for someone playing by touch, only where it names a button. */
+  touch?: string;
+  /** The same line for someone holding a gamepad. */
+  pad?: string;
 }
 
 export interface DialogueDef {

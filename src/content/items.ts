@@ -6,6 +6,9 @@ export interface ItemDef {
   name: string;
   kind: ItemKind;
   blurb: string;
+  /** The blurb for touch and gamepad players, only where it names a button. */
+  blurbTouch?: string;
+  blurbPad?: string;
   /** Gear: which hero can use it. */
   hero?: 'rook' | 'morrow';
   atk?: number;
@@ -26,7 +29,15 @@ export const ITEMS: Record<string, ItemDef> = {
   antler_charm: { id: 'antler_charm', name: 'Antler Charm', kind: 'charm', atk: 2, hp: 10, blurb: 'A splinter of the Forgotten Stag. It hums when you stand still.' },
   // Game Changer chips
   lantern_patch: { id: 'lantern_patch', name: 'Lantern Patch', kind: 'chip', slot: 'world', blurb: 'World chip. Dark rooms stay lit around you, and hidden things glint.' },
-  overclock: { id: 'overclock', name: 'Overclock', kind: 'chip', slot: 'combat', blurb: 'Combat chip. Press E: attack faster for a few seconds, but take more damage. Recharges.' },
+  overclock: {
+    id: 'overclock',
+    name: 'Overclock',
+    kind: 'chip',
+    slot: 'combat',
+    blurb: 'Combat chip. Press E: attack faster for a few seconds, but take more damage. Recharges.',
+    blurbTouch: 'Combat chip. Press C: attack faster for a few seconds, but take more damage. Recharges.',
+    blurbPad: 'Combat chip. Press Y: attack faster for a few seconds, but take more damage. Recharges.',
+  },
   second_save: { id: 'second_save', name: 'Second Save', kind: 'chip', slot: 'utility', blurb: 'Utility chip. Once per area, a hit that would knock you out leaves you standing.' },
   // Key and quest items
   stacks_key: { id: 'stacks_key', name: 'Stacks Key', kind: 'key', blurb: 'Brass, heavy, and shaped like a closed book.' },

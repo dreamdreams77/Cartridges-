@@ -20,7 +20,8 @@
     "check:maps": "tsx tools/scripts/check-maps.ts",
     "balance": "tsx tools/scripts/balance-bot.ts",
     "ci": "npm run typecheck && npm test && npm run check:maps && npm run build && npm run build:single",
-    "test:touch": "npm run build && node tools/scripts/touch-tests.mjs"
+    "test:touch": "npm run build && node tools/scripts/touch-tests.mjs",
+    "test:hints": "npm run build && node tools/scripts/hints-check.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

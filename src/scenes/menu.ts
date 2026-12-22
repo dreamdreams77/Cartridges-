@@ -11,6 +11,7 @@ import type { Game } from '../game';
 import type { Scene } from './scene';
 import { TitleScene } from './title';
 import { WorldScene } from './world';
+import { BUTTONS, pick, type Device } from '../ui/device';
 
 const TABS = ['PARTY', 'CHIPS', 'QUESTS', 'OPTIONS'] as const;
 type Tab = (typeof TABS)[number];
@@ -21,6 +22,12 @@ const PW = SCREEN_W - 28;
 const PH = SCREEN_H - 20;
 
 const SPEEDS = ['slow', 'normal', 'fast'] as const;
+
+/** An item's description, naming the right button for what the player is holding. */
+function blurbFor(id: string, device: Device): string | undefined {
+  const it = ITEMS[id];
+  return it && pick(device, it.blurb, it.blurbTouch, it.blurbPad);
+}
 
 interface Row {
   label: string;
@@ -157,7 +164,7 @@ export class PauseMenu implements Scene {
       rows.push({
         label: `${h.name}  Weapon`,
         value: ITEMS[g.weapon]?.name ?? '-',
-        blurb: ITEMS[g.weapon]?.blurb,
+        blurb: blurbFor(g.weapon, game.device),
         act: (dir) => {
           if (weapons.length < 2) return this.say('Nothing else to swap to yet.');
           party.equip(id, this.cycle(weapons, g.weapon, dir || 1));
@@ -167,7 +174,7 @@ export class PauseMenu implements Scene {
       rows.push({
         label: `${h.name}  Charm`,
         value: g.charm ? ITEMS[g.charm]?.name : 'None',
-        blurb: g.charm ? ITEMS[g.charm]?.blurb : 'Charms add a little health, attack or defence.',
+        blurb: g.charm ? blurbFor(g.charm, game.device) : 'Charms add a little health, attack or defence.',
         act: (dir) => {
           if (charms.length < 2) return this.say('No charms yet. Quests hand them out.');
           const next = this.cycle(charms, g.charm ?? '', dir || 1);
@@ -189,7 +196,7 @@ export class PauseMenu implements Scene {
       return {
         label: `${names[slot]} slot`,
         value: cur ? ITEMS[cur]?.name : owned.length ? 'Empty' : 'No chip yet',
-        blurb: cur ? ITEMS[cur]?.blurb : 'Game Changer chips change the rules of the world. Find them in chests and as quest rewards.',
+        blurb: cur ? blurbFor(cur, game.device) : 'Game Changer chips change the rules of the world. Find them in chests and as quest rewards.',
         dim: !cur && owned.length === 0,
         act: (dir) => {
           if (owned.length === 0) return this.say('You have no chip for this slot yet.');
@@ -372,7 +379,7 @@ export class PauseMenu implements Scene {
     g.panel(PX, PY, PW, PH, '#241a35');
 
     // tabs
-    const touch = game.touch.visible;
+    const device = game.device;
     this.hit.tabs = [];
     this.hit.rows = [];
     let x = PX + 10;
@@ -384,9 +391,11 @@ export class PauseMenu implements Scene {
       this.hit.tabs.push({ i, x, w });
       x += w + 16;
     });
-    if (!touch) {
-      g.text('Q', PX + PW - 30, PY + 6, '#58467a');
-      g.text('R', PX + PW - 14, PY + 6, '#58467a');
+    if (device !== 'touch') {
+      const [prev, next] = BUTTONS[device].swap.split('/') as [string, string];
+      const nx = PX + PW - 9 - g.font.width(next);
+      g.text(next, nx, PY + 6, '#58467a');
+      g.text(prev, nx - 10 - g.font.width(prev), PY + 6, '#58467a');
     }
     g.rect(PX + 6, PY + 19, PW - 12, 1, '#3a2d52');
 
@@ -458,7 +467,6 @@ export class PauseMenu implements Scene {
       lines.slice(0, 3).forEach((l, i) => g.text(l, PX + 12, by + i * 10, '#cfc4de'));
     }
     if (this.noticeT > 0) g.textCentered(this.notice, SCREEN_W / 2, PY + PH - 12, '#ffd45c');
-    else if (touch) g.text('Tap a row, tap again to change it.', PX + 12, PY + PH - 12, '#58467a');
-    else g.text(tab === 'OPTIONS' ? 'Left/Right change   Z select   X close' : 'Z change   Q/R tabs   X close', PX + 12, PY + PH - 12, '#58467a');
+    else g.text(tab === 'OPTIONS' ? BUTTONS[device].optionsFooter : BUTTONS[device].menuFooter, PX + 12, PY + PH - 12, '#58467a');
   }
 }
