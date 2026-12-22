@@ -191,7 +191,7 @@ const brambleGuard: EnemyDef = {
 // ------------------------------------------------------ The Forgotten Stag
 // The thing at the heart of the forest. Three phases, each meaner than the last.
 
-const STAG_HP = 800;
+const STAG_HP = 880;
 
 function stagPhase(e: Enemy): number {
   const f = e.hp / e.maxHp;
