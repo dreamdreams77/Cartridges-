@@ -27,7 +27,7 @@ g.rect(11, 20, 18, 21, 'v');
 const placed: PropPlacement[] = [
   // Buildings
   { prop: 'home', x: 64, y: 48 },
-  { prop: 'voidHouse', x: 352, y: 48, swap: { flag: 'dead.stag', prop: 'house' } },
+  { prop: 'voidHouse', x: 352, y: 48, swap: { flag: 'dead.stag', prop: 'guildHouse' } },
   { prop: 'home', x: 64, y: 208 },
   // Centre
   { prop: 'fountain', x: 224, y: 144, swap: { flag: 'q.fountain.done', prop: 'fountainFlow' } },
@@ -115,23 +115,27 @@ export const CONTINUE_TOWN: MapDef = {
     { id: 'from_forest', x: 240, y: 70, facing: 'down' },
     { id: 'from_mabels', x: 88, y: 272, facing: 'down' },
     { id: 'from_pips', x: 88, y: 112, facing: 'down' },
+    { id: 'from_guild', x: 376, y: 112, facing: 'down' },
   ],
   exits: [
     { id: 'north_gate', rect: { x: 226, y: 0, w: 28, h: 12 }, to: 'forest_edge', spawn: 'from_town' },
     // Front doors: walk up into them. The matching `interacts` below let you tap or press A instead.
     { id: 'mabels_door', rect: { x: 80, y: 252, w: 16, h: 8 }, push: 'up', to: 'mabels_house', spawn: 'door' },
     { id: 'pips_door', rect: { x: 80, y: 92, w: 16, h: 8 }, push: 'up', to: 'pips_house', spawn: 'door' },
+    { id: 'guild_door', rect: { x: 368, y: 92, w: 16, h: 8 }, push: 'up', needs: 'hall.opened', to: 'guild_hall', spawn: 'door' },
   ],
+  // The first time, walking up to the new door says what pressing A there says, and then lets you in.
+  triggers: [{ id: 'guild_opening', rect: { x: 370, y: 92, w: 12, h: 8 }, dialogue: 'town_guild_restored', once: 'hall.opened', needs: 'dead.stag' }],
   npcs: [
-    { npc: 'mabel', x: 204, y: 188, facing: 'right' },
-    { npc: 'pip', x: 300, y: 200, facing: 'left' },
-    { npc: 'tobias', x: 204, y: 64, facing: 'right' },
+    { npc: 'mabel', away: ['hall.lit', 'met_mabel'], x: 204, y: 188, facing: 'right' },
+    { npc: 'pip', away: ['hall.lit', 'met_pip'], x: 300, y: 200, facing: 'left' },
+    { npc: 'tobias', away: ['hall.lit', 'met_tobias'], x: 204, y: 64, facing: 'right' },
   ],
   interacts: [
     { id: 'mabels_door', rect: { x: 78, y: 234, w: 20, h: 28 }, goto: { map: 'mabels_house', spawn: 'door' } },
     { id: 'pips_door', rect: { x: 78, y: 74, w: 20, h: 28 }, goto: { map: 'pips_house', spawn: 'door' } },
     { id: 'sign_town', rect: { x: 268, y: 262, w: 24, h: 22 }, dialogue: 'sign_town' },
-    { id: 'sign_guild', rect: { x: 330, y: 106, w: 28, h: 22 }, dialogue: 'sign_guild' },
+    { id: 'sign_guild', rect: { x: 330, y: 106, w: 28, h: 22 }, choices: [{ id: 'sign_guild_open', if: 'dead.stag' }, { id: 'sign_guild' }] },
     {
       id: 'fountain',
       rect: { x: 220, y: 164, w: 40, h: 20 },
@@ -144,8 +148,11 @@ export const CONTINUE_TOWN: MapDef = {
     },
     {
       id: 'guild',
-      rect: { x: 360, y: 100, w: 32, h: 14 },
+      // The door itself as well as the step, so tapping either one works.
+      rect: { x: 360, y: 74, w: 32, h: 40 },
       choices: [{ id: 'town_guild_restored', if: 'dead.stag' }, { id: 'town_guild' }],
+      goto: { map: 'guild_hall', spawn: 'door' },
+      gotoNeeds: 'hall.opened',
     },
   ],
 };

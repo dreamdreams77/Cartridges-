@@ -3,6 +3,7 @@ import { DIALOGUES } from './dialogue';
 import { STUDIO_OFFICE } from './maps/studio_office';
 import { CONTINUE_TOWN } from './maps/continue_town';
 import { MABELS_HOUSE, PIPS_HOUSE } from './maps/town_houses';
+import { GUILD_HALL } from './maps/guild_hall';
 import { FOREST_EDGE } from './maps/forest_edge';
 import { FOREST_DEEP } from './maps/forest_deep';
 import { ROOTBOUND_LIBRARY } from './maps/rootbound_library';
@@ -19,6 +20,7 @@ export const WORLD_CONTENT: WorldContent = {
     [CONTINUE_TOWN.id]: CONTINUE_TOWN,
     [MABELS_HOUSE.id]: MABELS_HOUSE,
     [PIPS_HOUSE.id]: PIPS_HOUSE,
+    [GUILD_HALL.id]: GUILD_HALL,
     [FOREST_EDGE.id]: FOREST_EDGE,
     [FOREST_DEEP.id]: FOREST_DEEP,
     [ROOTBOUND_LIBRARY.id]: ROOTBOUND_LIBRARY,

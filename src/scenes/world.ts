@@ -102,6 +102,7 @@ export class WorldScene implements Scene, TouchWorld {
       else if (d.id.startsWith('lamp.')) game.audio.sfx('save');
       else if (d.id === 'morrow_first') game.audio.sfx('join');
       else if (d.id === 'fountain_turnin') game.audio.sfx('fountain');
+      else if (d.id === 'hall_light') game.audio.sfx('unlock');
     });
     this.world.events.on('dialogueStart', () => this.hints.onTalk());
     this.world.combat.events.on('event', (e) => this.onCombat(e));
@@ -256,7 +257,7 @@ export class WorldScene implements Scene, TouchWorld {
   private musicNow(): { id: string | null; tempo: number } {
     const boss = this.world.combat.enemies.find((e) => e.def.boss && !e.dead && e.state !== 'intro');
     if (boss) return { id: 'stag', tempo: boss.phase >= 3 ? 1.14 : boss.phase === 2 ? 1.06 : 1 };
-    return { id: MAP_MUSIC[this.world.mapDef.id] ?? null, tempo: 1 };
+    return { id: this.world.mood?.music ?? MAP_MUSIC[this.world.mapDef.id] ?? null, tempo: 1 };
   }
 
   private onWorldEvent(id: string): void {
@@ -570,7 +571,7 @@ export class WorldScene implements Scene, TouchWorld {
   /** Colour wash for mood, darkness where the room is dark, then pools of light. */
   private drawAtmosphere(g: Gfx, tick: number): void {
     const w = this.world;
-    const tint = w.mapDef.tint;
+    const tint = w.mood?.tint ?? w.mapDef.tint;
     if (tint) g.overlay(tint.color, tint.alpha);
 
     if (w.mapDef.dark) {

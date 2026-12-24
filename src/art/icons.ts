@@ -66,6 +66,9 @@ const ICONS: Record<string, PixelImage> = {
     c.rect(4, 7, 1, 1, 'G');
     c.px(4, 4, 'P');
   }),
+  cool_cat_charm: make('cat', 9, 9, (c) => {
+    c.blit(0, 0, ['.k.....k.', 'kok...kok', 'kookkkook', 'koooooook', 'kkkkkkkkk', 'kkWkokWkk', 'kokkokkok', 'kooWpWook', '.kkkkkkk.']);
+  }),
   moss_charm: make('moss', 9, 9, (c) => {
     c.ellipse(4.5, 5, 3.6, 3.4, 'k');
     c.ellipse(4.5, 5, 2.7, 2.6, 'G');

@@ -38,6 +38,8 @@ export interface Npc extends Walker {
   /** Leaves once this flag is set. */
   unless?: string;
   home: { x: number; y: number };
+  /** How far they stroll from home, in pixels. */
+  wander: number;
   timer: number;
   moveTicks: number;
   vx: number;
@@ -214,6 +216,8 @@ export class World implements CombatHost {
       const nd = this.content.npcs[n.npc];
       if (!nd) throw new Error(`Map "${mapId}" uses unknown npc "${n.npc}"`);
       if (n.unless && this.flags.has(n.unless)) continue;
+      if (n.if && !n.if.every((f) => this.flags.has(f))) continue;
+      if (n.away?.every((f) => this.flags.has(f))) continue;
       this.npcs.push({
         id: n.npc,
         unless: n.unless,
@@ -221,6 +225,7 @@ export class World implements CombatHost {
         x: n.x,
         y: n.y,
         home: { x: n.x, y: n.y },
+        wander: n.still ? 0 : (nd.wander ?? 0),
         facing: n.facing ?? 'down',
         moving: false,
         walkT: WALK_FRAME_TICKS - 1,
@@ -407,6 +412,12 @@ export class World implements CombatHost {
     }
   }
 
+  /** How this room looks and sounds now that something has changed it, or null while nothing has. */
+  get mood(): NonNullable<MapDef['after']> | null {
+    const a = this.mapDef.after;
+    return a && this.flags.has(a.flag) ? a : null;
+  }
+
   /** Everything on this map that confirm can open, as rectangles. The touch layer uses it to pick what a tap means. */
   interactRects(): Array<{ kind: 'interact' | 'chest' | 'lamp'; id: string; rect: Rect }> {
     const out: Array<{ kind: 'interact' | 'chest' | 'lamp'; id: string; rect: Rect }> = [];
@@ -429,7 +440,7 @@ export class World implements CombatHost {
         n.moving = false;
         continue;
       }
-      const wander = n.def.wander ?? 0;
+      const wander = n.wander;
       if (wander <= 0) continue;
 
       if (n.moveTicks > 0) {
@@ -524,7 +535,7 @@ export class World implements CombatHost {
         return true;
       }
       case 'interact': {
-        if (t.def.goto) {
+        if (t.def.goto && (!t.def.gotoNeeds || this.flags.has(t.def.gotoNeeds))) {
           this.beginTransition(t.def.goto.map, t.def.goto.spawn);
           return true;
         }

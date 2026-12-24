@@ -88,6 +88,9 @@ function nextGoal(w: World): Goal | null {
       return k ? { do: 'pickup', map: 'stag_hollow', x: k.x, y: k.y } : { do: 'visit', map: 'stag_hollow' };
     }],
     [f('q.names.done'), () => ({ do: 'talk', map: 'continue_town', id: 'mabel' })],
+    [f('hall.opened'), () => ({ do: 'use', map: 'continue_town', id: 'guild' })],
+    [f('hall.lit'), () => ({ do: 'use', map: 'guild_hall', id: 'switch' })],
+    [f('hall.gift'), () => ({ do: 'use', map: 'guild_hall', id: 'present' })],
     [f('test.saw_secret') || w.mapDef.id === 'developers_room', () => ({ do: 'use', map: 'rootbound_library', id: 'gap' })],
   ];
   return steps.find(([done]) => !done)?.[1]() ?? null;
@@ -337,7 +340,9 @@ class Bot {
 
   private leaveBy(e: { rect: Rect; to: string }): void {
     const c = center(e.rect);
-    this.walk(`exit.${e.to}`, (x, y) => rectsOverlap(feetRect(x, y), e.rect) || Math.hypot(c.x - x, c.y - y) < CELL);
+    const there = this.walk(`exit.${e.to}`, (x, y) => rectsOverlap(feetRect(x, y), e.rect) || Math.hypot(c.x - x, c.y - y) < CELL);
+    // Close enough for the grid is not always through the door: keep walking, as anyone would.
+    if (there && this.w.state === 'play') this.step(this.toward(c.x, c.y));
   }
 
   /** Decide on, and play, at least one step. */
@@ -356,14 +361,14 @@ class Bot {
       case 'talk':
         return this.use(goal);
       case 'pickup':
-        this.walk(`at${Math.round(goal.x)},${Math.round(goal.y)}`, (x, y) => Math.hypot(goal.x - x, goal.y - y + 6) < 9);
+        this.walk(`at${Math.round(goal.x)},${Math.round(goal.y)}`, (x, y) => Math.hypot(goal.x - x, goal.y - y + 6) < 9, { x: goal.x, y: goal.y + 6 });
         return;
       case 'visit':
         return this.step();
       case 'hunt': {
         const drop = w.combat.pickups.find((k) => k.kind === 'item');
         if (drop) {
-          this.walk(`drop${Math.round(drop.x)},${Math.round(drop.y)}`, (x, y) => Math.hypot(drop.x - x, drop.y - y + 6) < 9);
+          this.walk(`drop${Math.round(drop.x)},${Math.round(drop.y)}`, (x, y) => Math.hypot(drop.x - x, drop.y - y + 6) < 9, { x: drop.x, y: drop.y + 6 });
           return;
         }
         const prey = this.nearest((e) => e.def.id === goal.type || e.room === goal.type);
