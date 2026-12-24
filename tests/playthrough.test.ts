@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { playChapter } from '../tools/playthrough';
 
 /** What a finished Chapter 1 looks like, side quests and all. */
-const DONE = ['chapter1.done', 'drop.stag', 'q.names.done', 'q.lantern.done', 'q.moss.done', 'q.markers.done', 'q.fountain.done', 'chest.overclock', 'chest.second_save'];
+const DONE = ['chapter1.done', 'drop.stag', 'q.names.done', 'q.lantern.done', 'q.moss.done', 'q.markers.done', 'q.fountain.done', 'chest.overclock', 'chest.second_save', 'hall.lit', 'hall.gift'];
 
 describe('a robot plays Chapter 1 from the opening office to the Developer\'s Room', () => {
   const cases: Array<{ seed: number; reloadEvery?: number }> = [

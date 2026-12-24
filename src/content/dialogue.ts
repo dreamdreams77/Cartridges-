@@ -130,13 +130,6 @@ const list: DialogueDef[] = [
       { text: 'The door is a rectangle of soft violet static. It hums, patiently, like it is waiting for something.' },
     ],
   },
-  {
-    id: 'town_guild_restored',
-    lines: [
-      { text: 'The door is a real door now, painted green, slightly crooked. Somebody has already hung a sign: GUILD HALL (OPENING SOON).' },
-      { text: 'Through the window you can see a long table and six empty chairs. Two of them have names on.' },
-    ],
-  },
 
   // ------------------------------------------------------ inside the houses
   {
@@ -224,5 +217,6 @@ const list: DialogueDef[] = [
 ];
 
 import { CH1_DIALOGUES } from './dialogue_ch1';
+import { HALL_DIALOGUES } from './dialogue_hall';
 
-export const DIALOGUES: Record<string, DialogueDef> = { ...Object.fromEntries(list.map((d) => [d.id, d])), ...CH1_DIALOGUES };
+export const DIALOGUES: Record<string, DialogueDef> = { ...Object.fromEntries(list.map((d) => [d.id, d])), ...CH1_DIALOGUES, ...HALL_DIALOGUES };

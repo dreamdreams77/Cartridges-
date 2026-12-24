@@ -90,6 +90,7 @@ const list: DialogueDef[] = [
     lines: [
       { speaker: 'Pip', text: 'Everyone is saying you beat the thing in the woods. Is it true? Say it is true.' },
       { speaker: 'Pip', text: 'I knew it. I told everyone. I told them twice.' },
+      { speaker: 'Pip', text: 'Oh! And the purple building has a door now. A real one. You should knock. I would, but I am very busy.' },
     ],
   },
   {

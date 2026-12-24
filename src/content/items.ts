@@ -27,6 +27,7 @@ export const ITEMS: Record<string, ItemDef> = {
   moss_charm: { id: 'moss_charm', name: 'Moss Charm', kind: 'charm', hp: 10, blurb: 'Soft and a little damp. Somehow it helps.' },
   quill_charm: { id: 'quill_charm', name: 'Quill Charm', kind: 'charm', def: 2, blurb: 'Mabel wrote a word on it. The word keeps changing.' },
   antler_charm: { id: 'antler_charm', name: 'Antler Charm', kind: 'charm', atk: 2, hp: 10, blurb: 'A splinter of the Forgotten Stag. It hums when you stand still.' },
+  cool_cat_charm: { id: 'cool_cat_charm', name: 'Coolest Cat', kind: 'charm', atk: 1, def: 1, hp: 10, blurb: 'A tin cat in sunglasses. Eight lives left, and not worried about any of them.' },
   // Game Changer chips
   lantern_patch: { id: 'lantern_patch', name: 'Lantern Patch', kind: 'chip', slot: 'world', blurb: 'World chip. Dark rooms stay lit around you, and hidden things glint.' },
   overclock: {

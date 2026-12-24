@@ -401,6 +401,56 @@ async function suite(vp) {
     const mat = await client(160, 152);
     await F.tap(1, mat.x, mat.y, 40);
     T('tapping the doormat goes back out', await mapIs('continue_town'));
+
+    // The Guild Hall, start to finish, with nothing but taps
+    const w$ = (fn) => page.evaluate(`(${fn})(window.__game.scenes.top.world)`);
+    const readOn = async () => {
+      for (let i = 0; i < 60; i++) {
+        const st = await w$((w) => w.state);
+        if (st === 'play') {
+          await L.wait(120);
+          if ((await w$((w) => w.state)) === 'play') return;
+        } else if (st === 'dialogue') await F.tap(1, vp.w / 2, vp.h / 2, 30);
+        await L.wait(60);
+      }
+    };
+    const tapFor = async (x, y, id) => {
+      const p = await client(x, y);
+      await F.tap(1, p.x, p.y, 40);
+      for (let i = 0; i < 50; i++) {
+        if ((await w$((w) => w.dialogue?.def.id ?? '')) === id) return true;
+        await L.wait(60);
+      }
+      return false;
+    };
+    await setup(() => {
+      const w = window.__game.scenes.top.world;
+      for (const f of ['dead.stag', 'met_pip', 'met_mabel', 'met_tobias', 'met_wren', 'heard.mabel.stag']) w.flags.add(f);
+      w.load('continue_town', 'from_guild');
+      w.npcs.length = 0;
+      w.player.y = 150;
+      w.camera.snap(w.player.x, w.player.y - 8, w.tiles.pxW, w.tiles.pxH);
+    });
+    await L.wait(200);
+    T('tapping the green door in town knocks on it', await tapFor(376, 86, 'town_guild_restored'));
+    await readOn();
+    T('and it opens into the Guild Hall', await mapIs('guild_hall'));
+    await shot('hall-dark');
+    const before = await page.evaluate(() => window.__game.audio.wanted.id);
+    T('tapping the switch reads it', await tapFor(188, 36, 'hall_light'));
+    await readOn();
+    const lit = await w$((w) => ({ lit: w.flags.has('hall.lit'), people: w.npcs.length }));
+    const music = await page.evaluate(() => window.__game.audio.wanted.id);
+    T('the lights come on, everyone is there, and the carol starts', lit.lit && lit.people === 4 && music === 'carol' && before !== 'carol', JSON.stringify({ ...lit, before, music }));
+    await L.wait(200);
+    await shot('hall-lit');
+    const seen = () => w$((w) => JSON.stringify({ at: [Math.round(w.player.x), Math.round(w.player.y)], state: w.state, says: w.dialogue?.def.id, target: w.currentTarget()?.id }));
+    const was = await seen();
+    T('tapping the present opens it', await tapFor(134, 61, 'hall_present'), `${was} then ${await seen()}`);
+    await readOn();
+    T('the present is yours, and there is a seventh chair', await w$((w) => w.party.count('cool_cat_charm') === 1 && w.flags.has('hall.gift')));
+    T('tapping the gold chair reads the name on it', await tapFor(123, 100, 'hall_table_seven'));
+    await readOn();
   }
 
   // ============================================================ combat

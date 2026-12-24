@@ -72,7 +72,7 @@ Keyboard bindings live in a table (`src/input/bindings.ts`). A remapping screen 
 * Explore the Green Memory, the **Rootbound Library** (a hall behind a thorn gate, the stacks, a dark annex holding the key) and beat **The Forgotten Stag**, a three-phase boss.
 * Do five side quests (Pip's lantern, Mabel's names, Tobias's moss, Wren's markers, the fountain). Town changes as things are restored.
 * Open the pause menu (Esc, Tab or `=`): party and gear, chips, quest log, options (volume, text speed, calm mode, display mode, copy or load a save).
-* See the chapter end: dedication, credits, and a way back in to keep exploring. After the chapter, look for a book-shaped gap in the library stacks.
+* See the chapter end: dedication, credits, and a way back in to keep exploring. After the chapter, go back to town and knock on the door that was not a door, then look for a book-shaped gap in the library stacks.
 
 ### How it is checked
 * **Automated tests** (run `npm test` for the current count): simulation, combat, party, saves, quest and story flow, key door and thorn gate, the ending, music notation, settings, gamepad mapping, a balance check that fights the Stag with a simple bot, a determinism check, and a button-masher soak test on every map. They run headless under Node.
@@ -110,7 +110,7 @@ More: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). There is also a build log 
 
 ## Make it yours
 
-The dedication, optional "For" and "From" lines and the credits are all in **`src/content/gift.ts`**. Edit the text and rebuild. The dedication shows after the chapter and on the TV in the Developer's Room; any part left empty is not shown.
+The dedication, optional "For" and "From" lines and the credits are all in **`src/content/gift.ts`**. Edit the text and rebuild. The dedication shows after the chapter and in two places in the game itself; any part left empty is not shown.
 
 The picture people see when a link is shared is `public/preview.png`, made from the game's own art by `npx tsx tools/scripts/make-preview.ts`. Its address is written out in full in `index.html` (the `og:` lines), so change it there if you host the game somewhere else.
 

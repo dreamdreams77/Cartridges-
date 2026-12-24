@@ -90,7 +90,7 @@ export const FOREST_EDGE: MapDef = {
     { id: 'east_branch', rect: { x: 372, y: 134, w: 12, h: 52 }, to: 'forest_deep', spawn: 'from_edge' },
   ],
   npcs: [
-    { npc: 'wren', x: 150, y: 262, facing: 'right' },
+    { npc: 'wren', away: ['hall.lit', 'met_wren'], x: 150, y: 262, facing: 'right' },
     { npc: 'morrow', unless: 'morrow.joined', x: 138, y: 96, facing: 'down' },
   ],
   enemies: [

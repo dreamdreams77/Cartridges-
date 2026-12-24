@@ -4,16 +4,27 @@ import { Grid } from './build';
 /**
  * The two homes in Continue Town. One small room each, in the middle of a
  * single screen: 10 x 6 tiles of floor, with the way out at the bottom.
+ * The Guild Hall (guild_hall.ts) is the same room, only wider.
  * Nothing here is needed to finish the story.
  */
-function room(o: { id: string; name: string; out: string; props: PropPlacement[]; interacts: InteractDef[] }): MapDef {
+export function room(o: {
+  id: string;
+  name: string;
+  out: string;
+  /** How many tiles wider than a cottage, on each side. */
+  wider?: number;
+  props: PropPlacement[];
+  interacts: InteractDef[];
+}): MapDef {
+  const left = 5 - (o.wider ?? 0);
+  const right = 14 + (o.wider ?? 0);
   const ground = new Grid(20, 11, 'p');
   const objects = new Grid(20, 11, 'X');
-  objects.rect(4, 0, 15, 9, '#');
+  objects.rect(left - 1, 0, right + 1, 9, '#');
   objects.rect(8, 10, 11, 10, '#');
-  objects.rect(5, 1, 14, 1, 'W');
-  objects.rect(5, 2, 14, 2, 'w');
-  objects.rect(5, 3, 14, 8, '.');
+  objects.rect(left, 1, right, 1, 'W');
+  objects.rect(left, 2, right, 2, 'w');
+  objects.rect(left, 3, right, 8, '.');
   objects.rect(9, 9, 10, 9, '.');
   return {
     id: o.id,

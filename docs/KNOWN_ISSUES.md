@@ -27,7 +27,8 @@ Written from what was actually run, not what was planned.
 * Leaving the Stag's Hollow, or loading a save made there, starts the boss fight over.
 * The dark annex is intentionally hard to read without the Lantern Patch (a reward from Pip's quest). The key you need is in a spot lit by a candelabra, so it is possible without it.
 * Quest hand-ins are by conversation only; there is no quest marker on the map.
-* After the chapter ends you keep playing in the Stag's Hollow. Nothing new happens there, but the town and its people react to the Stag being gone.
+* After the chapter ends you keep playing in the Stag's Hollow. Nothing new happens there, but the town and its people react to the Stag being gone, and the unfinished building in town is worth a visit.
+* It is always Christmas in the Guild Hall, whatever the date. Once the lights are on, the people you have met stay there and can still take quest hand-ins; anyone you have not met is where they always were.
 
 ## Privacy
-The repository is public. The only personal text in the game is the short dedication (initials and nicknames) in `src/content/gift.ts`.
+The repository is public. The only personal text in the game is the short dedication and one name (initials and nicknames) in `src/content/gift.ts`.

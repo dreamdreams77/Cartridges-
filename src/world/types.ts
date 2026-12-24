@@ -59,6 +59,8 @@ export interface InteractDef {
   choices?: DialogueChoice[];
   /** A door: pressing confirm goes through it instead of saying something. */
   goto?: { map: string; spawn: string };
+  /** The door only opens once this flag is set. Until then you get the words instead. */
+  gotoNeeds?: string;
 }
 
 /** Something you can be given: an item, or several. */
@@ -131,6 +133,12 @@ export interface NpcPlacement {
   npc: string;
   /** Not there once this flag is set (someone who has left, or joined you). */
   unless?: string;
+  /** Only there if every one of these flags was set when you arrived. */
+  if?: string[];
+  /** Gone if every one of these flags was set when you arrived: they are somewhere else now. */
+  away?: string[];
+  /** Stays put here, even if they usually wander. */
+  still?: boolean;
   /** Feet position in pixels. */
   x: number;
   y: number;
@@ -168,6 +176,8 @@ export interface MapDef {
   look: LookId;
   /** Atmosphere colour wash over the whole map. */
   tint?: { color: string; alpha: number };
+  /** Once this flag is set, the room has a different mood. */
+  after?: { flag: string; tint: { color: string; alpha: number }; music: string };
 }
 
 export interface DialogueChoice {

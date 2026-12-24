@@ -1,5 +1,6 @@
 import { rl } from '../render/pixels';
 import { PCanvas } from './canvas';
+import { coolCat, doggyDog, garland, giftPile, guildHouse, guildTable, guildTree, present, questBoard, snowWindow, stockings, treeSwitch } from './hall';
 import { chapter1Props } from './chapter1';
 
 /**
@@ -772,6 +773,23 @@ export const PROP_ART: Readonly<Record<string, PropArt>> = {
   lanternHook: { frames: [lanternHook(0)] },
   lanternHung: { frames: [lanternHook(1), lanternHook(2)], speed: 30 },
   doormat: { frames: [doormat] },
+  guildHouse: { frames: [guildHouse(houseRows, 0), guildHouse(houseRows, 1)], speed: 40 },
+  guildTree: { frames: [guildTree(0)] },
+  guildTreeLit: { frames: [guildTree(1), guildTree(2)], speed: 40 },
+  garland: { frames: [garland(0)] },
+  garlandLit: { frames: [garland(1), garland(2)], speed: 40 },
+  stockingHearth: { frames: [stockings(hearth(0)), stockings(hearth(1))], speed: 16 },
+  snowWindow: { frames: [snowWindow(0), snowWindow(1), snowWindow(2), snowWindow(3)], speed: 22 },
+  treeSwitch: { frames: [treeSwitch(false)] },
+  treeSwitchOn: { frames: [treeSwitch(true)] },
+  present: { frames: [present(false)] },
+  presentOpen: { frames: [present(true)] },
+  giftPile: { frames: [giftPile()] },
+  questBoard: { frames: [questBoard()] },
+  coolCat: { frames: [coolCat(0), coolCat(1)], speed: 54 },
+  doggyDog: { frames: [doggyDog(0), doggyDog(1)], speed: 36 },
+  guildTable: { frames: [guildTable(false)] },
+  guildTableSeven: { frames: [guildTable(true)] },
   arcade: { frames: [arcade] },
   consoleTv: { frames: [consoleTv(0), consoleTv(1)], speed: 26 },
   ...chapter1Props(fountain()),
